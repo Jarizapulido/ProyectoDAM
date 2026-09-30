@@ -8,7 +8,8 @@ la idea del uso de clases y objetos durante la partida para aumentar el dinamism
 
 Esta idea esta basada en el videojuego Nidhogg y tambien en Stick Fight: The Game, mezclando un poco las mecanicas de ambos en uno solo.
 Hemos elegido esta idea debido a que el mercado actual de partygames funciona muy bien, ya que por un precio reducido la gente no tiene problemas
-a la hora de gastar su dinero para poder jugar con amigos en juegos cortos, divertidos y que requieran pocos recursos. 
+a la hora de gastar su dinero para poder jugar con amigos en juegos cortos, divertidos y que requieran pocos recursos asi que a pesar de haber mucha 
+competencia, esto no supone un problema. 
 
 Queremos principalmente que se pueda jugar en local con la posibilidad de añadir multijugador en linea en una fase avanzada del proyecto además de 
 la posibilidad de varios inputs para la compatibilidad con teclado y mando.
