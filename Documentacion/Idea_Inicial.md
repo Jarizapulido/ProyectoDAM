@@ -1,4 +1,4 @@
-#Idea inicial 
+# Idea inicial 
 
 Nuestro proyeto se basa en la elaboracion de un party-game(multijugador) en el que de 2 a 4 jugadores deben enfrentarse en un entorno en 2D,
 teniendo como objetivo eliminar al resto de jugadores y avanzar en uno de los 2 ejes (x e y) para llegar hasta una meta y asi ganar la partida.
