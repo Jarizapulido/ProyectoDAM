@@ -13,3 +13,6 @@ competencia, esto no supone un problema.
 
 Queremos principalmente que se pueda jugar en local con la posibilidad de añadir multijugador en linea en una fase avanzada del proyecto además de 
 la posibilidad de varios inputs para la compatibilidad con teclado y mando.
+
+Vamos a usar principalmente Godot para todo el desarrollo del proyecto y Git para la administración de las versiones del mismo y poder colaborar en conjunto,
+aunque también necesitaremos algún tipo de servidor para la posterior integración del modo online.
