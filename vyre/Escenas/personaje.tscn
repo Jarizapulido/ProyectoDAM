@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://dag4bhe4t06qc"]
+
+[ext_resource type="SpriteFrames" path="res://Escenas/AnimacionesPersonaje.tres" id="1_frames"]
+[ext_resource type="Script" path="res://Scripts/Jugador.gd" id="2_script"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ju3a0"]
+height = 62.0
+
+[node name="Personaje" type="Node2D" unique_id=1045745586]
+
+[node name="CharacterBody2D" type="CharacterBody2D" parent="." unique_id=704144541]
+script = ExtResource("2_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D" unique_id=1062173849]
+position = Vector2(-1.5, 3)
+shape = SubResource("CapsuleShape2D_ju3a0")
+
+[node name="Camera2D" type="Camera2D" parent="CharacterBody2D"]
+limit_left = -960
+limit_top = -400
+limit_right = 960
+limit_bottom = 64
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="CharacterBody2D" unique_id=529735503]
+sprite_frames = ExtResource("1_frames")
+animation = &"idle"
+frame_progress = 0.21106085

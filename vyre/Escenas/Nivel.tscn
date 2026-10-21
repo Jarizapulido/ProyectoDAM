@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://cvyre7nivel01"]
+
+[ext_resource type="PackedScene" uid="uid://xgy45oy2b1w1" path="res://Escenas/Suelo.tscn" id="1_suelo"]
+[ext_resource type="PackedScene" uid="uid://dag4bhe4t06qc" path="res://Escenas/personaje.tscn" id="2_personaje"]
+
+[node name="Nivel" type="Node2D" unique_id=476186992]
+
+[node name="Suelo" parent="." unique_id=1364568124 instance=ExtResource("1_suelo")]
+
+[node name="Personaje" parent="." unique_id=439347816 instance=ExtResource("2_personaje")]
+position = Vector2(0, -34)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=40680148]

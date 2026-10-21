@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://xgy45oy2b1w1"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_suelo"]
+size = Vector2(2560, 64)
+
+[node name="Suelo" type="StaticBody2D"]
+
+[node name="Polygon2D" type="Polygon2D" parent="."]
+color = Color(0.176471, 0.196078, 0.254902, 1)
+polygon = PackedVector2Array(-1280, 0, 1280, 0, 1280, 64, -1280, 64)
+
+[node name="BordeSuperior" type="Line2D" parent="."]
+points = PackedVector2Array(-1280, 0, 1280, 0)
+width = 6.0
+default_color = Color(0.470588, 0.529412, 0.619608, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 32)
+shape = SubResource("RectangleShape2D_suelo")
