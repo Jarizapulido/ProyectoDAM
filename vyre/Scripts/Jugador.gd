@@ -1,53 +1,660 @@
+# Controlador de plataformas 2D. El script está en el CharacterBody2D del personaje.
+# Cada estado representa una acción que necesita conservar su animación o su física.
 extends CharacterBody2D
 
-enum Estado { QUIETO, ANDANDO, CORRIDA_INICIO, CORRIDA, CORRIDA_FIN, TRANSICION, SALTO, CAIDA, ATERRIZAJE }
+## Estados de movimiento y animaciones de transición.
+enum Estado {
+	# Movimiento terrestre y sus transiciones.
+	QUIETO, ANDANDO, CORRIDA_INICIO, CORRIDA, CORRIDA_FIN,
+	# Estados del salto y del aterrizaje.
+	TRANSICION, SALTO, CAIDA, ATERRIZAJE,
+	# Agacharse, deslizarse y volver a ponerse de pie.
+	AGACHAR, AGACHADO, LEVANTAR, DESLIZAR_INICIO, DESLIZAR, DESLIZAR_FIN,
+	# Dash de inicio, ciclo y final.
+	DASH_INICIO, DASH, DASH_FIN,
+	# Escaleras, agarre temporal en paredes y subida progresiva de plataformas.
+	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
+	TREPANDO_CORNISA
+}
 
+## Valores editables desde el Inspector para ajustar la respuesta del personaje.
 @export_group("Movimiento")
-@export var velocidad: float = 220.0
+## Velocidad al caminar en el suelo.
+@export var velocidad_andar: float = 220.0
+## Velocidad objetivo al mantener la tecla de correr.
+@export var velocidad_correr: float = 360.0
+## Qué tan rápido acelera el movimiento en el suelo.
 @export var aceleracion: float = 2500.0
+## Qué tan rápido frena cuando se sueltan las teclas de movimiento.
 @export var frenado: float = 3000.0
-@export var gravedad: float = 1500.0
-@export var velocidad_max_caida: float = 900.0
-@export var fuerza_salto: float = -520.0
+## Aceleración horizontal menor para tener control en el aire.
+@export var aceleracion_aerea: float = 1350.0
+## Gravedad de la escena en unidades de Godot por segundo al cuadrado.
+@export var gravedad: float = 1550.0
+## Límite de velocidad al caer para que una caída no acelere sin límite.
+@export var velocidad_max_caida: float = 1000.0
+## Impulso vertical del salto; los valores negativos apuntan hacia arriba en 2D.
+@export var fuerza_salto: float = -530.0
+## Ventana para saltar justo después de abandonar una plataforma.
+@export var tiempo_coyote: float = 0.12
+## Tiempo durante el que se recuerda un salto pulsado antes de tocar el suelo.
+@export var tiempo_buffer_salto: float = 0.14
+## Velocidad vertical mínima que queda al soltar pronto el botón de salto.
+@export var altura_salto_corto: float = -190.0
+## Distancia vertical desde el inicio antes de reaparecer si se cae del nivel.
+@export var distancia_reaparicion: float = 320.0
+
+@export_group("Movimientos especiales")
+## Velocidad horizontal del dash.
+@export var velocidad_dash: float = 700.0
+## Duración del dash en segundos.
+@export var duracion_dash: float = 0.32
+## Velocidad inicial del deslizamiento en el suelo.
+@export var velocidad_deslizamiento: float = 450.0
+## Cuánto pierde velocidad el personaje mientras se desliza.
+@export var friccion_deslizamiento: float = 1050.0
+## El slide dura al menos este tiempo aunque se suelte abajo antes.
+@export var duracion_minima_deslizamiento: float = 0.2
+## Velocidad vertical al subir o bajar por una zona de escalera.
+@export var velocidad_escalera: float = 190.0
+## Velocidad máxima de deslizamiento automático por una pared.
+@export var velocidad_deslizar_pared: float = 150.0
+## Fuerza horizontal del salto que se hace desde una pared.
+@export var impulso_salto_pared_x: float = 260.0
+## Tiempo que el personaje puede quedarse agarrado antes de resbalar.
+@export var tiempo_agarre_pared: float = 0.24
+## Pequeña presión contra el muro para conservar el contacto físico.
+@export var fuerza_agarre_pared: float = 18.0
+## Distancia vertical máxima al punto de llegada para activar la subida automática.
+@export var margen_vertical_cornisa: float = 42.0
+## Multiplicador de velocidad de la subida y de su animación.
+@export_range(0.5, 3.0, 0.1) var velocidad_trepada_cornisa: float = 2.0
 
 @export_group("Animación")
+## Orientación de la hoja de sprites original antes de reflejarla.
 @export var mirando_derecha: bool = true
 
+# Referencias a los nodos usados por el controlador.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var colision: CollisionShape2D = $CollisionShape2D
+@onready var forma_capsula: CapsuleShape2D = colision.shape as CapsuleShape2D
+@onready var detector_escalera: Area2D = $DetectorEscalera
 
-var _estado: Estado = Estado.QUIETO
+# La cápsula conserva el mismo borde inferior al cambiar entre altura normal y agachado.
+const ALTURA_COLISION_NORMAL := 62.0
+const ALTURA_COLISION_AGACHADO := 40.0
+# Radio horizontal aproximado de la cápsula; también se usa para colocar al personaje en cornisas.
+const RADIO_COLISION := 11.0
+# Los grupos de escena distinguen plataformas que se sobrepasan de paredes que se escalan a saltos.
+const GRUPO_PLATAFORMAS_HORIZONTALES: StringName = &"plataformas_horizontales"
+const GRUPO_PAREDES_VERTICALES: StringName = &"paredes_verticales"
+
+# Estado actual y temporizadores de movimiento.
+var _estado: Estado = Estado.QUIETO # Animación y reglas físicas que se ejecutan ahora.
+var _tiempo_coyote := 0.0 # Tiempo breve para saltar después de salir del borde.
+var _buffer_salto := 0.0 # Salto recordado hasta que pueda ejecutarse.
+var _tiempo_dash := 0.0 # Tiempo restante de dash.
+var _tiempo_bloqueo_pared := 0.0 # Evita pegarse otra vez justo después de impulsarse.
+var _tiempo_agarre_pared := 0.0 # Cuenta atrás hasta empezar a resbalar.
+
+# Direcciones y disponibilidad de movimientos que se reinician al aterrizar.
+var _direccion_dash := 1.0 # Dirección fija durante el dash.
+var _dash_disponible := true # Solo hay un dash antes de aterrizar o saltar desde pared.
+var _tiempo_deslizamiento := 0.0 # Duración actual del slide.
+var _estaba_en_suelo := false # Permite detectar el instante del aterrizaje.
+
+# Punto al que se coloca al personaje al alcanzar el borde de una plataforma.
+var _objetivo_cornisa := Vector2.ZERO # Posición final sobre la plataforma.
+var _inicio_subida_cornisa := Vector2.ZERO # Posición desde la que empieza a trepar.
+var _progreso_subida_cornisa := 0.0 # Progreso de la subida entre 0 y 1.
+var _duracion_subida_cornisa := 0.5 # Duración de la animación ledgegrab_climb.
+
+# La normal señala hacia fuera de una pared y permite saltar y orientar el sprite.
+var _normal_pared_actual := Vector2.ZERO # Normal de la última pared tocada.
+var _posicion_inicial := Vector2.ZERO # Punto al que reaparece si cae fuera del nivel.
 
 
+## Conecta la señal de animación, ajusta ciclos exportados como one-shot y guarda el punto inicial.
 func _ready() -> void:
 	sprite.animation_finished.connect(_al_terminar_animacion)
+	# Estas hojas son ciclos de movimiento aunque se exportaron como animaciones puntuales.
+	for animacion in ["ladderclimb_upwardclimb", "ladderclimb_downslide"]:
+		if sprite.sprite_frames.has_animation(animacion):
+			sprite.sprite_frames.set_animation_loop(animacion, true)
+	_estaba_en_suelo = is_on_floor()
+	_posicion_inicial = global_position
 
 
+## Actualiza timers, atiende primero los estados exclusivos y después mueve suelo/aire.
 func _physics_process(delta: float) -> void:
-	_mover(delta)
-	_animar()
+	# Si el personaje cae por debajo del nivel, restablece la posición inicial.
+	if global_position.y > _posicion_inicial.y + distancia_reaparicion:
+		global_position = _posicion_inicial
+		velocity = Vector2.ZERO
+		_poner_colision_normal()
+		_dash_disponible = true
+		_tiempo_coyote = 0.0
+		_tiempo_dash = 0.0
+		_tiempo_bloqueo_pared = 0.0
+		_tiempo_deslizamiento = 0.0
+		_buffer_salto = 0.0
+		_estaba_en_suelo = false
+		_cambiar_estado(Estado.QUIETO)
+		return
+	_tiempo_bloqueo_pared = maxf(_tiempo_bloqueo_pared - delta, 0.0)
+	var direccion := Input.get_axis("mover_izquierda", "mover_derecha")
+	var vertical := Input.get_axis("mover_arriba", "mover_abajo")
+	if absf(direccion) > 0.05 and _estado != Estado.TREPANDO_CORNISA:
+		_mirar(direccion)
+
+	# El buffer permite que un salto pulsado un poco antes del aterrizaje no se pierda.
+	if Input.is_action_just_pressed("saltar"):
+		_buffer_salto = tiempo_buffer_salto
+	else:
+		_buffer_salto = maxf(_buffer_salto - delta, 0.0)
+
+	# Coyote time y dash se recuperan al estar de nuevo en el suelo.
+	if is_on_floor():
+		_tiempo_coyote = tiempo_coyote
+		if _estado not in [Estado.DASH_INICIO, Estado.DASH]:
+			_dash_disponible = true
+	else:
+		_tiempo_coyote = maxf(_tiempo_coyote - delta, 0.0)
+
+	if Input.is_action_just_released("saltar") and velocity.y < altura_salto_corto:
+		velocity.y = altura_salto_corto
+
+	# Algunos estados controlan posición y velocidad por completo; salen antes del movimiento normal.
+	if _estado == Estado.TREPANDO_CORNISA:
+		# La animación y el desplazamiento del cuerpo avanzan a la vez.
+		_procesar_subida_cornisa(delta)
+		move_and_slide()
+		return
+	if _estado == Estado.SALIR_ESCALERA:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		return
+	if _estado == Estado.ESCALANDO_ESCALERA:
+		_procesar_escalera(vertical)
+		move_and_slide()
+		_revisar_salida_escalera(vertical)
+		return
+	if _estado == Estado.AGARRADO_PARED:
+		_procesar_agarre_pared(delta)
+		move_and_slide()
+		_resolver_pared_especial()
+		return
+	if _estado == Estado.DESLIZANDO_PARED:
+		_procesar_deslizamiento_pared(delta)
+		move_and_slide()
+		_resolver_pared_especial()
+		return
+	if _estado in [Estado.DASH_INICIO, Estado.DASH]:
+		_procesar_dash(delta)
+		move_and_slide()
+		if is_on_wall():
+			_cambiar_estado(Estado.DASH_FIN)
+		return
+
+	# Las zonas del grupo "escaleras" se activan con arriba o abajo.
+	if _intentar_entrar_escalera(vertical):
+		move_and_slide()
+		return
+
+	if Input.is_action_just_pressed("dash") and _dash_disponible and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
+		_iniciar_dash(direccion)
+		move_and_slide()
+		return
+
+	# El salto normal solo se consume desde el suelo o dentro de la ventana de coyote.
+	if _buffer_salto > 0.0 and (is_on_floor() or _tiempo_coyote > 0.0):
+		_iniciar_salto()
+
+	if _estado in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR]:
+		_procesar_deslizamiento(delta)
+	elif _estado == Estado.DESLIZAR_FIN:
+		velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
+		if not is_on_floor():
+			velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+	else:
+		_procesar_movimiento_normal(delta, direccion)
+
+	move_and_slide()
+	_resolver_contactos()
+	_actualizar_animacion(direccion)
 
 
-func _mover(delta: float) -> void:
+## Acelera en suelo/aire y deriva las entradas de abajo a agacharse o deslizarse.
+func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
+	var quiere_agacharse := Input.is_action_pressed("mover_abajo")
+	if is_on_floor() and quiere_agacharse and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR]:
+		if absf(velocity.x) >= velocidad_andar * 0.72:
+			_iniciar_deslizamiento()
+		else:
+			_poner_colision_agachada()
+			_cambiar_estado(Estado.AGACHAR)
+
+	if _estado in [Estado.AGACHAR, Estado.AGACHADO]:
+		if not quiere_agacharse and _puede_ponerse_de_pie():
+			_cambiar_estado(Estado.LEVANTAR)
+		var velocidad_agachado := 92.0 if direccion != 0.0 else 0.0
+		velocity.x = move_toward(velocity.x, direccion * velocidad_agachado, aceleracion * delta)
+		if not is_on_floor():
+			velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+		return
+	if _estado == Estado.LEVANTAR:
+		velocity.x = move_toward(velocity.x, direccion * velocidad_andar, aceleracion * delta)
+		if not is_on_floor():
+			velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+		return
+
+	# El impulso inicial del salto de pared tiene prioridad durante unos fotogramas.
+	# Así la dirección de entrada no lo cancela nada más despegar.
+	if _tiempo_bloqueo_pared <= 0.0:
+		if direccion != 0.0:
+			var velocidad_objetivo := velocidad_correr if Input.is_action_pressed("correr") else velocidad_andar
+			var aceleracion_actual := aceleracion if is_on_floor() else aceleracion_aerea
+			velocity.x = move_toward(velocity.x, direccion * velocidad_objetivo, aceleracion_actual * delta)
+		else:
+			var frenado_actual := frenado if is_on_floor() else frenado * 0.18
+			velocity.x = move_toward(velocity.x, 0.0, frenado_actual * delta)
 	if not is_on_floor():
 		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
 
-	if Input.is_action_just_pressed("saltar") and is_on_floor() and _estado != Estado.TRANSICION:
-		_cambiar_estado(Estado.TRANSICION)
 
-	var direccion := Input.get_axis("mover_izquierda", "mover_derecha")
-	if direccion != 0.0:
-		velocity.x = move_toward(velocity.x, direccion * velocidad, aceleracion * delta)
-		sprite.flip_h = (direccion > 0.0) != mirando_derecha
+## Reduce la velocidad durante el slide y termina al soltar abajo o perder impulso.
+func _procesar_deslizamiento(delta: float) -> void:
+	_tiempo_deslizamiento += delta
+	velocity.x = move_toward(velocity.x, 0.0, friccion_deslizamiento * delta)
+	if not is_on_floor():
+		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+		_cambiar_estado(Estado.CAIDA)
+		return
+	if _tiempo_deslizamiento >= duracion_minima_deslizamiento and (not Input.is_action_pressed("mover_abajo") or absf(velocity.x) < 55.0):
+		_cambiar_estado(Estado.DESLIZAR_FIN)
+
+
+## Conserva la dirección del movimiento, baja la cápsula y reproduce el inicio del slide.
+func _iniciar_deslizamiento() -> void:
+	var direccion_deslizamiento := signf(velocity.x) if absf(velocity.x) > 1.0 else (1.0 if mirando_derecha else -1.0)
+	velocity.x = direccion_deslizamiento * maxf(absf(velocity.x), velocidad_deslizamiento)
+	_tiempo_deslizamiento = 0.0
+	_poner_colision_agachada()
+	_cambiar_estado(Estado.DESLIZAR_INICIO)
+
+
+## Salto con velocidad inmediata; la animación de transición se reproduce en paralelo.
+func _iniciar_salto() -> void:
+	_buffer_salto = 0.0
+	_tiempo_coyote = 0.0
+	velocity.y = fuerza_salto
+	_cambiar_estado(Estado.TRANSICION)
+
+
+## Impulsa en dirección opuesta a la pared y bloquea un reagarre instantáneo.
+func _saltar_de_pared() -> void:
+	var normal := _normal_pared_actual
+	_buffer_salto = 0.0
+	_tiempo_coyote = 0.0
+	velocity = Vector2(normal.x * impulso_salto_pared_x, fuerza_salto)
+	_tiempo_bloqueo_pared = 0.08
+	_dash_disponible = true
+	_mirar(normal.x)
+	_cambiar_estado(Estado.SALTO)
+
+
+## Mantiene el contacto contra el muro y espera el salto durante una ventana breve.
+func _procesar_agarre_pared(delta: float) -> void:
+	# El salto tiene prioridad; si no llega, el temporizador libera el agarre.
+	if _buffer_salto > 0.0:
+		_saltar_de_pared()
+		return
+
+	var contacto_vertical := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+	if contacto_vertical == null:
+		_cambiar_estado(Estado.CAIDA)
+		return
+	_normal_pared_actual = contacto_vertical.get_normal()
+
+	_orientar_hacia_pared(_normal_pared_actual)
+	_tiempo_agarre_pared -= delta
+	velocity = Vector2(-_normal_pared_actual.x * fuerza_agarre_pared, 0.0)
+	if _tiempo_agarre_pared <= 0.0:
+		_cambiar_estado(Estado.DESLIZANDO_PARED)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
-
-	move_and_slide()
+		_reproducir("sideclimb_staticstand")
 
 
-func _animar() -> void:
-	var moviendo := absf(velocity.x) > 10.0
+## Si no hubo salto, deja caer al personaje con una velocidad máxima controlada.
+func _procesar_deslizamiento_pared(delta: float) -> void:
+	# Al agotarse el agarre, la gravedad limita la caída mientras hay contacto.
+	if _buffer_salto > 0.0:
+		_saltar_de_pared()
+		return
+
+	var contacto_vertical := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+	if contacto_vertical == null:
+		_cambiar_estado(Estado.CAIDA)
+		return
+	_normal_pared_actual = contacto_vertical.get_normal()
+
+	_orientar_hacia_pared(_normal_pared_actual)
+	velocity.x = -_normal_pared_actual.x * fuerza_agarre_pared
+	velocity.y = minf(velocity.y + gravedad * delta, velocidad_deslizar_pared)
+
+
+## Comprueba suelo, pared y cornisa después del movimiento de los estados de pared.
+func _resolver_pared_especial() -> void:
+	# Actualiza el contacto después de mover el cuerpo en agarre o deslizamiento.
+	if is_on_floor():
+		_dash_disponible = true
+		_estaba_en_suelo = true
+		_cambiar_estado(Estado.ATERRIZAJE)
+		return
+	_estaba_en_suelo = false
+	if _estado not in [Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED]:
+		return
+
+	# Un contacto con una plataforma horizontal permite subir al llegar a su borde.
+	var contacto_horizontal := _colision_lateral_en_grupo(GRUPO_PLATAFORMAS_HORIZONTALES)
+	if contacto_horizontal != null:
+		_normal_pared_actual = contacto_horizontal.get_normal()
+		if _buscar_cornisa(_normal_pared_actual, contacto_horizontal):
+			_iniciar_subida_cornisa(_normal_pared_actual)
+		else:
+			_cambiar_estado(Estado.CAIDA)
+		return
+
+	# Las paredes verticales mantienen el agarre y el salto repetido para ganar altura.
+	var contacto_vertical := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+	if contacto_vertical == null:
+		_cambiar_estado(Estado.CAIDA)
+		return
+
+	_normal_pared_actual = contacto_vertical.get_normal()
+	if absf(_normal_pared_actual.x) < 0.7:
+		_cambiar_estado(Estado.CAIDA)
+		return
+	_orientar_hacia_pared(_normal_pared_actual)
+
+
+## Invierte las animaciones de pared según el lado en que está el muro.
+func _orientar_hacia_pared(normal_pared: Vector2) -> void:
+	# Si la pared está a la derecha, su normal apunta a la izquierda y reflejamos el sprite.
+	# Esta regla sigue la orientación propia de las animaciones de pared.
+	sprite.flip_h = normal_pared.x < 0.0
+
+
+## Devuelve el primer choque lateral que pertenezca al grupo pedido.
+func _colision_lateral_en_grupo(grupo: StringName) -> KinematicCollision2D:
+	for indice in range(get_slide_collision_count()):
+		var contacto := get_slide_collision(indice)
+		if absf(contacto.get_normal().x) < 0.7:
+			continue
+		var nodo := contacto.get_collider() as Node
+		if nodo != null and nodo.is_in_group(grupo):
+			return contacto
+	return null
+
+
+## Consume el dash y fija una dirección horizontal hasta que termina.
+func _iniciar_dash(direccion: float) -> void:
+	_direccion_dash = signf(direccion) if absf(direccion) > 0.05 else (1.0 if mirando_derecha else -1.0)
+	_dash_disponible = false
+	_buffer_salto = 0.0
+	_tiempo_dash = duracion_dash
+	velocity = Vector2(_direccion_dash * velocidad_dash, 0.0)
+	_cambiar_estado(Estado.DASH_INICIO)
+
+
+## Mantiene la velocidad del dash e inicia su animación final al agotar el timer.
+func _procesar_dash(delta: float) -> void:
+	_tiempo_dash -= delta
+	velocity = Vector2(_direccion_dash * velocidad_dash, 0.0)
+	if _tiempo_dash <= 0.0:
+		_cambiar_estado(Estado.DASH_FIN)
+
+
+## Devuelve true cuando arriba/abajo ha activado un Area2D del grupo "escaleras".
+func _intentar_entrar_escalera(vertical: float) -> bool:
+	if absf(vertical) < 0.05 or _estado in [Estado.TREPANDO_CORNISA, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
+		return false
+	var escalera := _escalera_cercana()
+	if escalera == null:
+		return false
+	global_position.x = escalera.global_position.x
+	velocity = Vector2.ZERO
+	_cambiar_estado(Estado.ESCALANDO_ESCALERA)
+	return true
+
+
+## Mueve al personaje por la zona de escalera y selecciona la animación de subida/bajada.
+func _procesar_escalera(vertical: float) -> void:
+	if _buffer_salto > 0.0:
+		_buffer_salto = 0.0
+		_cambiar_estado(Estado.CAIDA)
+		velocity.y = fuerza_salto
+		return
+	if not _en_escalera():
+		_cambiar_estado(Estado.CAIDA if not is_on_floor() else Estado.QUIETO)
+		return
+	var horizontal := Input.get_axis("mover_izquierda", "mover_derecha")
+	velocity.x = horizontal * velocidad_andar * 0.65
+	if absf(horizontal) > 0.05:
+		_mirar(horizontal)
+	velocity.y = vertical * velocidad_escalera
+	if absf(vertical) < 0.05:
+		velocity.y = 0.0
+		_reproducir("sideclimb_staticstand")
+	elif vertical < 0.0:
+		_reproducir("ladderclimb_upwardclimb")
+	else:
+		_reproducir("ladderclimb_downslide")
+
+
+## Sale de la escalera al llegar al suelo, al extremo o a una plataforma superior.
+func _revisar_salida_escalera(vertical: float) -> void:
+	if not _en_escalera() or (is_on_floor() and vertical > 0.05):
+		velocity.y = 0.0 if is_on_floor() else velocity.y
+		_cambiar_estado(Estado.QUIETO if is_on_floor() else Estado.CAIDA)
+	elif is_on_floor() and vertical < -0.05:
+		velocity.y = 0.0
+		_cambiar_estado(Estado.SALIR_ESCALERA)
+
+
+## Busca la primera zona de escalera que esté tocando el detector del personaje.
+func _escalera_cercana() -> Area2D:
+	for area in detector_escalera.get_overlapping_areas():
+		if area.is_in_group("escaleras"):
+			return area
+	return null
+
+
+## Atajo para consultar si el detector sigue dentro de una zona de escalera.
+func _en_escalera() -> bool:
+	return _escalera_cercana() != null
+
+
+## Resuelve aterrizajes y activa la mecánica adecuada según el tipo de superficie.
+func _resolver_contactos() -> void:
+	if is_on_floor():
+		_dash_disponible = true
+		if not _estaba_en_suelo and _estado not in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.TREPANDO_CORNISA]:
+			_cambiar_estado(Estado.ATERRIZAJE)
+		elif _estado in [Estado.CAIDA, Estado.SALTO, Estado.TRANSICION, Estado.DESLIZANDO_PARED, Estado.AGARRADO_PARED]:
+			_cambiar_estado(Estado.ATERRIZAJE)
+		_estaba_en_suelo = true
+	else:
+		_estaba_en_suelo = false
+
+	# Tras un salto de pared se ignora el contacto unos instantes para poder despegar.
+	if not is_on_wall() or _tiempo_bloqueo_pared > 0.0:
+		return
+	if _estado in [Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA]:
+		return
+
+	# Las plataformas horizontales suben al personaje automáticamente al alcanzar el borde.
+	var contacto_horizontal := _colision_lateral_en_grupo(GRUPO_PLATAFORMAS_HORIZONTALES)
+	if contacto_horizontal != null:
+		_normal_pared_actual = contacto_horizontal.get_normal()
+		if _buscar_cornisa(_normal_pared_actual, contacto_horizontal):
+			_iniciar_subida_cornisa(_normal_pared_actual)
+		return
+
+	# Solo una pared marcada como vertical activa el agarre y los saltos para escalar.
+	var contacto_vertical := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+	if contacto_vertical == null or is_on_floor():
+		return
+	var normal := contacto_vertical.get_normal()
+	_normal_pared_actual = normal
+
+	# El primer contacto inicia la breve ventana en la que se puede saltar de la pared.
+	_tiempo_agarre_pared = tiempo_agarre_pared
+	_orientar_hacia_pared(normal)
+	velocity = Vector2(-normal.x * fuerza_agarre_pared, 0.0)
+	_cambiar_estado(Estado.AGARRADO_PARED)
+
+
+## Usa rayos de física para encontrar el borde superior de la pared y comprobar su espacio.
+func _buscar_cornisa(normal_pared: Vector2, contacto: KinematicCollision2D) -> bool:
+	if absf(normal_pared.x) < 0.7:
+		return false
+	# Usa la posición del choque que ya sabemos que pertenece a la plataforma horizontal.
+	var pared_x := contacto.get_position().x
+	var dentro_x := pared_x - normal_pared.x * 3.0
+	var inicio := Vector2(dentro_x, global_position.y - 105.0)
+	var fin := Vector2(dentro_x, global_position.y + 38.0)
+	var impacto := _rayo_mundo(inicio, fin)
+	if impacto.is_empty() or impacto.normal.y > -0.7:
+		return false
+	var altura_objetivo: float = impacto.position.y - 34.0
+	if absf(global_position.y - altura_objetivo) > margen_vertical_cornisa:
+		return false
+	if not _hay_espacio_para_subir(pared_x, impacto.position.y, normal_pared):
+		return false
+	_objetivo_cornisa = Vector2(pared_x - normal_pared.x * (RADIO_COLISION + 7.0), altura_objetivo)
+	return true
+
+
+## Comprueba con un rayo vertical que no haya techo bloqueando la subida a la cornisa.
+func _hay_espacio_para_subir(pared_x: float, altura: float, normal_pared: Vector2) -> bool:
+	var origen := Vector2(pared_x - normal_pared.x * (RADIO_COLISION + 1.0), altura - 54.0)
+	var destino := Vector2(pared_x - normal_pared.x * (RADIO_COLISION + 1.0), altura + 4.0)
+	var impacto := _rayo_mundo(origen, destino)
+	return impacto.is_empty() or impacto.normal.y < -0.7
+
+
+## Guarda el punto inicial y reproduce climb mientras el cuerpo sube progresivamente.
+func _iniciar_subida_cornisa(normal_pared: Vector2) -> void:
+	_inicio_subida_cornisa = global_position
+	_progreso_subida_cornisa = 0.0
+	_duracion_subida_cornisa = _duracion_animacion("ledgegrab_climb") / velocidad_trepada_cornisa
+	# Al trepar una plataforma, mira hacia dentro de ella; la pared usa otra orientación de sprite.
+	_mirar(-normal_pared.x)
+	velocity = Vector2.ZERO
+	_buffer_salto = 0.0
+	_cambiar_estado(Estado.TREPANDO_CORNISA)
+
+
+## Eleva primero al personaje y después lo desplaza sobre la plataforma.
+func _procesar_subida_cornisa(delta: float) -> void:
+	velocity = Vector2.ZERO
+	_progreso_subida_cornisa = minf(_progreso_subida_cornisa + delta / _duracion_subida_cornisa, 1.0)
+	var fase_vertical := 0.62
+	if _progreso_subida_cornisa < fase_vertical:
+		var progreso_vertical := _suavizar(_progreso_subida_cornisa / fase_vertical)
+		global_position = Vector2(
+			_inicio_subida_cornisa.x,
+			lerpf(_inicio_subida_cornisa.y, _objetivo_cornisa.y, progreso_vertical)
+		)
+	else:
+		var progreso_horizontal := _suavizar((_progreso_subida_cornisa - fase_vertical) / (1.0 - fase_vertical))
+		global_position = Vector2(
+			lerpf(_inicio_subida_cornisa.x, _objetivo_cornisa.x, progreso_horizontal),
+			_objetivo_cornisa.y
+		)
+
+
+## Suaviza el inicio y el final de cada tramo del movimiento.
+func _suavizar(progreso: float) -> float:
+	return progreso * progreso * (3.0 - 2.0 * progreso)
+
+
+## Obtiene la duración de ledgegrab_climb para sincronizarla con el movimiento del cuerpo.
+func _duracion_animacion(nombre: String) -> float:
+	var velocidad_animacion: float = sprite.sprite_frames.get_animation_speed(nombre) * absf(sprite.speed_scale)
+	if velocidad_animacion <= 0.0:
+		return 0.5
+	var duracion_en_fotogramas := 0.0
+	for indice in range(sprite.sprite_frames.get_frame_count(nombre)):
+		duracion_en_fotogramas += sprite.sprite_frames.get_frame_duration(nombre, indice)
+	return maxf(duracion_en_fotogramas / velocidad_animacion, 0.1)
+
+
+## Termina la reincorporación y devuelve el control normal al personaje.
+func _finalizar_subida_cornisa() -> void:
+	global_position = _objetivo_cornisa
+	velocity = Vector2.ZERO
+	_dash_disponible = true
+	_estaba_en_suelo = true
+	_cambiar_estado(Estado.QUIETO)
+
+
+## Lanza un rayo que ignora al propio personaje y solo consulta colisiones físicas.
+func _rayo_mundo(origen: Vector2, destino: Vector2) -> Dictionary:
+	var parametros := PhysicsRayQueryParameters2D.create(origen, destino, collision_mask, [get_rid()])
+	parametros.collide_with_areas = false
+	return get_world_2d().direct_space_state.intersect_ray(parametros)
+
+
+## Reduce la cápsula y la baja para mantener los pies en el mismo sitio.
+func _poner_colision_agachada() -> void:
+	if forma_capsula == null:
+		return
+	var diferencia := ALTURA_COLISION_NORMAL - ALTURA_COLISION_AGACHADO
+	forma_capsula.height = ALTURA_COLISION_AGACHADO
+	colision.position.y = 3.0 + diferencia * 0.5
+
+
+## Restaura la altura y posición normal de la cápsula.
+func _poner_colision_normal() -> void:
+	if forma_capsula == null:
+		return
+	forma_capsula.height = ALTURA_COLISION_NORMAL
+	colision.position.y = 3.0
+
+
+## Comprueba con test_move si hay espacio para crecer sin atravesar un techo.
+func _puede_ponerse_de_pie() -> bool:
+	if forma_capsula == null or forma_capsula.height >= ALTURA_COLISION_NORMAL:
+		return true
+	var subida := ALTURA_COLISION_NORMAL - forma_capsula.height
+	return not test_move(global_transform, Vector2.UP * subida)
+
+
+## Escoge animaciones de suelo, salto, caída y carrera sin interrumpir estados especiales.
+func _actualizar_animacion(direccion: float) -> void:
+	if _estado == Estado.AGACHADO:
+		if not is_on_floor():
+			_cambiar_estado(Estado.CAIDA)
+		else:
+			_reproducir("crouch_walk" if absf(velocity.x) > 15.0 else "crouch_idle")
+		return
+	if not is_on_floor():
+		if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TRANSICION]:
+			return
+		if velocity.y < 0.0:
+			if _estado != Estado.SALTO:
+				_cambiar_estado(Estado.SALTO)
+		else:
+			if _estado != Estado.CAIDA:
+				_cambiar_estado(Estado.CAIDA)
+		return
+	if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.CORRIDA_INICIO, Estado.CORRIDA, Estado.CORRIDA_FIN, Estado.TRANSICION, Estado.ATERRIZAJE]:
+		return
+
+	var moviendo := absf(velocity.x) > 10.0 or absf(direccion) > 0.05
 	var quiere_correr := moviendo and Input.is_action_pressed("correr")
-
 	match _estado:
 		Estado.QUIETO:
 			if quiere_correr:
@@ -74,37 +681,22 @@ func _animar() -> void:
 		Estado.CORRIDA_FIN:
 			if quiere_correr:
 				_cambiar_estado(Estado.CORRIDA)
-		Estado.TRANSICION:
-			pass
-		Estado.SALTO:
-			if velocity.y > 0.0:
-				_cambiar_estado(Estado.CAIDA)
-		Estado.CAIDA:
-			if is_on_floor():
-				_cambiar_estado(Estado.ATERRIZAJE)
-		Estado.ATERRIZAJE:
+		Estado.SALTO, Estado.CAIDA:
+			_estado_en_suelo()
+		_:
 			pass
 
-	if _estado in [Estado.QUIETO, Estado.ANDANDO, Estado.CORRIDA_INICIO, Estado.CORRIDA, Estado.CORRIDA_FIN]:
-		if not is_on_floor():
-			_cambiar_estado(Estado.CAIDA)
 
-
-func _al_terminar_animacion() -> void:
-	match _estado:
-		Estado.CORRIDA_INICIO:
-			_cambiar_estado(Estado.CORRIDA)
-		Estado.CORRIDA_FIN:
-			_estado_en_suelo()
-		Estado.TRANSICION:
-			velocity.y = fuerza_salto
-			_cambiar_estado(Estado.SALTO)
-		Estado.ATERRIZAJE:
-			_estado_en_suelo()
-
-
+## Decide la animación de reposo, caminar, correr o levantarse tras una transición.
 func _estado_en_suelo() -> void:
-	if absf(velocity.x) > 10.0:
+	if forma_capsula.height < ALTURA_COLISION_NORMAL:
+		if Input.is_action_pressed("mover_abajo") or not _puede_ponerse_de_pie():
+			_cambiar_estado(Estado.AGACHADO)
+		else:
+			_cambiar_estado(Estado.LEVANTAR)
+	elif Input.is_action_pressed("mover_abajo") and not _puede_ponerse_de_pie():
+		_cambiar_estado(Estado.AGACHADO)
+	elif absf(velocity.x) > 10.0:
 		if Input.is_action_pressed("correr"):
 			_cambiar_estado(Estado.CORRIDA_INICIO)
 		else:
@@ -113,6 +705,43 @@ func _estado_en_suelo() -> void:
 		_cambiar_estado(Estado.QUIETO)
 
 
+## Continúa las secuencias que usan animaciones one-shot cuando llegan al último frame.
+func _al_terminar_animacion() -> void:
+	match _estado:
+		Estado.CORRIDA_INICIO:
+			_cambiar_estado(Estado.CORRIDA if Input.is_action_pressed("correr") else Estado.CORRIDA_FIN)
+		Estado.CORRIDA_FIN:
+			_estado_en_suelo()
+		Estado.TRANSICION:
+			_cambiar_estado(Estado.SALTO)
+		Estado.ATERRIZAJE:
+			_estado_en_suelo()
+		Estado.AGACHAR:
+			_cambiar_estado(Estado.AGACHADO)
+		Estado.LEVANTAR:
+			_poner_colision_normal()
+			_estado_en_suelo()
+		Estado.DESLIZAR_INICIO:
+			_cambiar_estado(Estado.DESLIZAR)
+		Estado.DESLIZAR_FIN:
+			if _puede_ponerse_de_pie() and not Input.is_action_pressed("mover_abajo"):
+				_poner_colision_normal()
+				_estado_en_suelo()
+			else:
+				_cambiar_estado(Estado.AGACHADO)
+		Estado.DASH_INICIO:
+			_cambiar_estado(Estado.DASH)
+		Estado.DASH_FIN:
+			_estado_en_suelo()
+		Estado.SALIR_ESCALERA:
+			_estado_en_suelo()
+		Estado.DESLIZANDO_PARED:
+			_reproducir("wallslide_loop")
+		Estado.TREPANDO_CORNISA:
+			_finalizar_subida_cornisa()
+
+
+## Cambia el estado una sola vez y asocia ese estado con su animación.
 func _cambiar_estado(nuevo: Estado) -> void:
 	if _estado == nuevo:
 		return
@@ -136,8 +765,42 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_reproducir("air_fall")
 		Estado.ATERRIZAJE:
 			_reproducir("air_landing")
+		Estado.AGACHAR:
+			_reproducir("crouch_getdown")
+		Estado.AGACHADO:
+			_reproducir("crouch_idle")
+		Estado.LEVANTAR:
+			_reproducir("crouch_getup")
+		Estado.DESLIZAR_INICIO:
+			_reproducir("slide_start")
+		Estado.DESLIZAR:
+			_reproducir("slide_loop")
+		Estado.DESLIZAR_FIN:
+			_reproducir("slide_end")
+		Estado.DASH_INICIO:
+			_reproducir("dash_start")
+		Estado.DASH:
+			_reproducir("dash_loop")
+		Estado.DASH_FIN:
+			_reproducir("dash_end")
+		Estado.ESCALANDO_ESCALERA:
+			_reproducir("sideclimb_staticstand")
+		Estado.SALIR_ESCALERA:
+			_reproducir("ladderclimb_edgeclimb")
+		Estado.AGARRADO_PARED:
+			_reproducir("sideclimb_staticstand")
+		Estado.DESLIZANDO_PARED:
+			_reproducir("wallslide_contact")
+		Estado.TREPANDO_CORNISA:
+			_reproducir("ledgegrab_climb", velocidad_trepada_cornisa)
 
 
-func _reproducir(nombre: String) -> void:
+## Refleja horizontalmente el sprite según la dirección de movimiento deseada.
+func _mirar(direccion: float) -> void:
+	sprite.flip_h = (direccion > 0.0) != mirando_derecha
+
+
+## Evita reiniciar una animación si ya se está reproduciendo.
+func _reproducir(nombre: String, multiplicador_velocidad: float = 1.0) -> void:
 	if sprite.animation != nombre:
-		sprite.play(nombre)
+		sprite.play(nombre, multiplicador_velocidad)
