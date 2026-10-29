@@ -14,6 +14,8 @@ size = Vector2(22, 61)
 
 [node name="CharacterBody2D" type="CharacterBody2D" parent="." unique_id=704144541]
 script = ExtResource("2_script")
+velocidad_dash = 500.0
+duracion_dash = 0.2
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D" unique_id=1062173849]
 position = Vector2(-1.5, 3)

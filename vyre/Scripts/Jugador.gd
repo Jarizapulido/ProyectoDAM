@@ -73,12 +73,17 @@ enum Estado {
 @export_group("Animación")
 ## Orientación de la hoja de sprites original antes de reflejarla.
 @export var mirando_derecha: bool = true
+## Separación del VFX del dash hacia el lado contrario al que se avanza.
+@export var desplazamiento_vfx_dash: float = 16.0
 
 # Referencias a los nodos usados por el controlador.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var colision: CollisionShape2D = $CollisionShape2D
 @onready var forma_capsula: CapsuleShape2D = colision.shape as CapsuleShape2D
 @onready var detector_escalera: Area2D = $DetectorEscalera
+
+# Escena genérica de efectos visuales: se instancia y se libera sola al terminar.
+const ESCENA_VFX: PackedScene = preload("res://Escenas/VFX.tscn")
 
 # La cápsula conserva el mismo borde inferior al cambiar entre altura normal y agachado.
 const ALTURA_COLISION_NORMAL := 62.0
@@ -112,6 +117,9 @@ var _duracion_subida_cornisa := 0.5 # Duración de la animación ledgegrab_climb
 # La normal señala hacia fuera de una pared y permite saltar y orientar el sprite.
 var _normal_pared_actual := Vector2.ZERO # Normal de la última pared tocada.
 var _posicion_inicial := Vector2.ZERO # Punto al que reaparece si cae fuera del nivel.
+
+# El VFX de pared se mantiene vivo mientras dure el deslizamiento.
+var _vfx_pared = null
 
 
 ## Conecta la señal de animación, ajusta ciclos exportados como one-shot y guarda el punto inicial.
@@ -288,6 +296,8 @@ func _iniciar_salto() -> void:
 	_buffer_salto = 0.0
 	_tiempo_coyote = 0.0
 	velocity.y = fuerza_salto
+	# El polvo se genera con el impulso, no cuando llega el estado SALTO.
+	_reproducir_vfx("salto")
 	_cambiar_estado(Estado.TRANSICION)
 
 
@@ -300,6 +310,7 @@ func _saltar_de_pared() -> void:
 	_tiempo_bloqueo_pared = 0.08
 	_dash_disponible = true
 	_mirar(normal.x)
+	_reproducir_vfx("salto_pared")
 	_cambiar_estado(Estado.SALTO)
 
 
@@ -383,6 +394,8 @@ func _orientar_hacia_pared(normal_pared: Vector2) -> void:
 	# Si la pared está a la derecha, su normal apunta a la izquierda y reflejamos el sprite.
 	# Esta regla sigue la orientación propia de las animaciones de pared.
 	sprite.flip_h = normal_pared.x < 0.0
+	if is_instance_valid(_vfx_pared):
+		_vfx_pared.flip_h = sprite.flip_h
 
 
 ## Devuelve el primer choque lateral que pertenezca al grupo pedido.
@@ -404,6 +417,11 @@ func _iniciar_dash(direccion: float) -> void:
 	_buffer_salto = 0.0
 	_tiempo_dash = duracion_dash
 	velocity = Vector2(_direccion_dash * velocidad_dash, 0.0)
+	# El rastro se coloca detrás del personaje y se refleja según la dirección.
+	var efecto_dash := _reproducir_vfx(
+		"dash", true, Vector2(-_direccion_dash * desplazamiento_vfx_dash, 0.0)
+	) as AnimatedSprite2D
+	efecto_dash.flip_h = _direccion_dash < 0.0
 	_cambiar_estado(Estado.DASH_INICIO)
 
 
@@ -434,6 +452,7 @@ func _procesar_escalera(vertical: float) -> void:
 		_buffer_salto = 0.0
 		_cambiar_estado(Estado.CAIDA)
 		velocity.y = fuerza_salto
+		_reproducir_vfx("salto")
 		return
 	if not _en_escalera():
 		_cambiar_estado(Estado.CAIDA if not is_on_floor() else Estado.QUIETO)
@@ -745,6 +764,9 @@ func _al_terminar_animacion() -> void:
 func _cambiar_estado(nuevo: Estado) -> void:
 	if _estado == nuevo:
 		return
+	# El VFX de pared solo vive mientras el estado siga siendo el deslizamiento.
+	if _estado in [Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED] and nuevo not in [Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED]:
+		_detener_vfx_pared()
 	_estado = nuevo
 	match _estado:
 		Estado.QUIETO:
@@ -765,6 +787,7 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_reproducir("air_fall")
 		Estado.ATERRIZAJE:
 			_reproducir("air_landing")
+			_reproducir_vfx("aterrizaje")
 		Estado.AGACHAR:
 			_reproducir("crouch_getdown")
 		Estado.AGACHADO:
@@ -789,8 +812,10 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_reproducir("ladderclimb_edgeclimb")
 		Estado.AGARRADO_PARED:
 			_reproducir("sideclimb_staticstand")
+			_iniciar_vfx_pared()
 		Estado.DESLIZANDO_PARED:
 			_reproducir("wallslide_contact")
+			_iniciar_vfx_pared()
 		Estado.TREPANDO_CORNISA:
 			_reproducir("ledgegrab_climb", velocidad_trepada_cornisa)
 
@@ -804,3 +829,41 @@ func _mirar(direccion: float) -> void:
 func _reproducir(nombre: String, multiplicador_velocidad: float = 1.0) -> void:
 	if sprite.animation != nombre:
 		sprite.play(nombre, multiplicador_velocidad)
+
+
+## Instancia un VFX en el punto actual; si sigue_al_personaje, se mueve con él.
+func _reproducir_vfx(
+	nombre: String,
+	sigue_al_personaje: bool = false,
+	desplazamiento: Vector2 = Vector2.ZERO
+) -> Node:
+	var efecto = ESCENA_VFX.instantiate()
+	if sigue_al_personaje:
+		add_child(efecto)
+		efecto.position = desplazamiento
+	else:
+		# Los efectos de suelo se quedan en el mundo, no suben con el personaje.
+		var contenedor := get_tree().current_scene
+		if contenedor == null:
+			contenedor = get_parent()
+		contenedor.add_child(efecto)
+		efecto.global_position = global_position + desplazamiento
+	efecto.reproducir(nombre, sprite.flip_h)
+	return efecto
+
+
+## Mantiene el efecto de la pared mientras el personaje resbala por ella.
+func _iniciar_vfx_pared() -> void:
+	if is_instance_valid(_vfx_pared):
+		return
+	var efecto = ESCENA_VFX.instantiate()
+	add_child(efecto)
+	efecto.reproducir("pared", sprite.flip_h)
+	_vfx_pared = efecto
+
+
+## Libera el efecto de pared al abandonar el deslizamiento.
+func _detener_vfx_pared() -> void:
+	if is_instance_valid(_vfx_pared):
+		_vfx_pared.queue_free()
+	_vfx_pared = null
