@@ -21,7 +21,7 @@ enum Estado {
 @export_group("Movimiento")
 ## Velocidad al caminar en el suelo.
 @export var velocidad_andar: float = 220.0
-## Velocidad objetivo al mantener la tecla de correr.
+## Velocidad máxima al correr con entrada completa.
 @export var velocidad_correr: float = 360.0
 ## Qué tan rápido acelera el movimiento en el suelo.
 @export var aceleracion: float = 2500.0
@@ -90,6 +90,8 @@ const ALTURA_COLISION_NORMAL := 62.0
 const ALTURA_COLISION_AGACHADO := 40.0
 # Radio horizontal aproximado de la cápsula; también se usa para colocar al personaje en cornisas.
 const RADIO_COLISION := 11.0
+# Intensidad mínima del stick para mantener el modificador de carrera.
+const UMBRAL_CARRERA_MANDO := 0.75
 # Los grupos de escena distinguen plataformas que se sobrepasan de paredes que se escalan a saltos.
 const GRUPO_PLATAFORMAS_HORIZONTALES: StringName = &"plataformas_horizontales"
 const GRUPO_PAREDES_VERTICALES: StringName = &"paredes_verticales"
@@ -260,9 +262,9 @@ func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
 	# Así la dirección de entrada no lo cancela nada más despegar.
 	if _tiempo_bloqueo_pared <= 0.0:
 		if direccion != 0.0:
-			var velocidad_objetivo := velocidad_correr if Input.is_action_pressed("correr") else velocidad_andar
+			var velocidad_objetivo := _velocidad_horizontal_objetivo(direccion)
 			var aceleracion_actual := aceleracion if is_on_floor() else aceleracion_aerea
-			velocity.x = move_toward(velocity.x, direccion * velocidad_objetivo, aceleracion_actual * delta)
+			velocity.x = move_toward(velocity.x, velocidad_objetivo, aceleracion_actual * delta)
 		else:
 			var frenado_actual := frenado if is_on_floor() else frenado * 0.18
 			velocity.x = move_toward(velocity.x, 0.0, frenado_actual * delta)
@@ -270,7 +272,25 @@ func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
 		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
 
 
-## Reduce la velocidad durante el slide y termina al soltar abajo o perder impulso.
+## Escala la velocidad con la inclinación y reserva la carrera para inclinar el stick casi al máximo.
+func _velocidad_horizontal_objetivo(direccion: float) -> float:
+	var intensidad := absf(direccion)
+	var velocidad_objetivo: float
+	if intensidad >= UMBRAL_CARRERA_MANDO:
+		var progreso_carrera := inverse_lerp(UMBRAL_CARRERA_MANDO, 1.0, intensidad)
+		velocidad_objetivo = lerpf(velocidad_andar, velocidad_correr, progreso_carrera)
+	else:
+		var progreso_andar := intensidad / UMBRAL_CARRERA_MANDO
+		velocidad_objetivo = velocidad_andar * progreso_andar
+	return signf(direccion) * velocidad_objetivo
+
+
+## La carrera se activa con una entrada digital completa o al inclinar mucho el stick.
+func _quiere_correr(direccion: float) -> bool:
+	return absf(direccion) >= UMBRAL_CARRERA_MANDO
+
+
+## Reduce la velocidad y, si se mantiene abajo, termina directamente en agachado al perder impulso.
 func _procesar_deslizamiento(delta: float) -> void:
 	_tiempo_deslizamiento += delta
 	velocity.x = move_toward(velocity.x, 0.0, friccion_deslizamiento * delta)
@@ -278,8 +298,12 @@ func _procesar_deslizamiento(delta: float) -> void:
 		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
 		_cambiar_estado(Estado.CAIDA)
 		return
-	if _tiempo_deslizamiento >= duracion_minima_deslizamiento and (not Input.is_action_pressed("mover_abajo") or absf(velocity.x) < 55.0):
-		_cambiar_estado(Estado.DESLIZAR_FIN)
+	if _tiempo_deslizamiento >= duracion_minima_deslizamiento:
+		if Input.is_action_pressed("mover_abajo"):
+			if absf(velocity.x) < 55.0:
+				_cambiar_estado(Estado.AGACHADO)
+		else:
+			_cambiar_estado(Estado.DESLIZAR_FIN)
 
 
 ## Conserva la dirección del movimiento, baja la cápsula y reproduce el inicio del slide.
@@ -293,6 +317,10 @@ func _iniciar_deslizamiento() -> void:
 
 ## Salto con velocidad inmediata; la animación de transición se reproduce en paralelo.
 func _iniciar_salto() -> void:
+	# No permite saltar desde la postura agachada si un techo impide despejar la cápsula.
+	if forma_capsula != null and forma_capsula.height < ALTURA_COLISION_NORMAL and not _puede_ponerse_de_pie():
+		_buffer_salto = 0.0
+		return
 	_buffer_salto = 0.0
 	_tiempo_coyote = 0.0
 	velocity.y = fuerza_salto
@@ -358,6 +386,12 @@ func _procesar_deslizamiento_pared(delta: float) -> void:
 func _resolver_pared_especial() -> void:
 	# Actualiza el contacto después de mover el cuerpo en agarre o deslizamiento.
 	if is_on_floor():
+		var contacto_vertical_suelo := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+		if contacto_vertical_suelo != null:
+			_normal_pared_actual = contacto_vertical_suelo.get_normal()
+			if _buscar_cornisa(_normal_pared_actual, contacto_vertical_suelo):
+				_iniciar_subida_cornisa(_normal_pared_actual)
+				return
 		_dash_disponible = true
 		_estaba_en_suelo = true
 		_cambiar_estado(Estado.ATERRIZAJE)
@@ -385,6 +419,9 @@ func _resolver_pared_especial() -> void:
 	_normal_pared_actual = contacto_vertical.get_normal()
 	if absf(_normal_pared_actual.x) < 0.7:
 		_cambiar_estado(Estado.CAIDA)
+		return
+	if _buscar_cornisa(_normal_pared_actual, contacto_vertical):
+		_iniciar_subida_cornisa(_normal_pared_actual)
 		return
 	_orientar_hacia_pared(_normal_pared_actual)
 
@@ -497,6 +534,12 @@ func _en_escalera() -> bool:
 ## Resuelve aterrizajes y activa la mecánica adecuada según el tipo de superficie.
 func _resolver_contactos() -> void:
 	if is_on_floor():
+		var contacto_vertical_suelo := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
+		if contacto_vertical_suelo != null:
+			_normal_pared_actual = contacto_vertical_suelo.get_normal()
+			if _buscar_cornisa(_normal_pared_actual, contacto_vertical_suelo):
+				_iniciar_subida_cornisa(_normal_pared_actual)
+				return
 		_dash_disponible = true
 		if not _estaba_en_suelo and _estado not in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.TREPANDO_CORNISA]:
 			_cambiar_estado(Estado.ATERRIZAJE)
@@ -526,6 +569,9 @@ func _resolver_contactos() -> void:
 		return
 	var normal := contacto_vertical.get_normal()
 	_normal_pared_actual = normal
+	if _buscar_cornisa(normal, contacto_vertical):
+		_iniciar_subida_cornisa(normal)
+		return
 
 	# El primer contacto inicia la breve ventana en la que se puede saltar de la pared.
 	_tiempo_agarre_pared = tiempo_agarre_pared
@@ -538,11 +584,11 @@ func _resolver_contactos() -> void:
 func _buscar_cornisa(normal_pared: Vector2, contacto: KinematicCollision2D) -> bool:
 	if absf(normal_pared.x) < 0.7:
 		return false
-	# Usa la posición del choque que ya sabemos que pertenece a la plataforma horizontal.
+	# Usa el punto de contacto de la pared o plataforma para buscar su borde superior.
 	var pared_x := contacto.get_position().x
 	var dentro_x := pared_x - normal_pared.x * 3.0
 	var inicio := Vector2(dentro_x, global_position.y - 105.0)
-	var fin := Vector2(dentro_x, global_position.y + 38.0)
+	var fin := Vector2(dentro_x, global_position.y + 60.0)
 	var impacto := _rayo_mundo(inicio, fin)
 	if impacto.is_empty() or impacto.normal.y > -0.7:
 		return false
@@ -669,11 +715,11 @@ func _actualizar_animacion(direccion: float) -> void:
 			if _estado != Estado.CAIDA:
 				_cambiar_estado(Estado.CAIDA)
 		return
-	if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.CORRIDA_INICIO, Estado.CORRIDA, Estado.CORRIDA_FIN, Estado.TRANSICION, Estado.ATERRIZAJE]:
+	if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.CORRIDA_INICIO, Estado.CORRIDA_FIN, Estado.TRANSICION, Estado.ATERRIZAJE]:
 		return
 
 	var moviendo := absf(velocity.x) > 10.0 or absf(direccion) > 0.05
-	var quiere_correr := moviendo and Input.is_action_pressed("correr")
+	var quiere_correr := moviendo and _quiere_correr(direccion)
 	match _estado:
 		Estado.QUIETO:
 			if quiere_correr:
@@ -716,7 +762,7 @@ func _estado_en_suelo() -> void:
 	elif Input.is_action_pressed("mover_abajo") and not _puede_ponerse_de_pie():
 		_cambiar_estado(Estado.AGACHADO)
 	elif absf(velocity.x) > 10.0:
-		if Input.is_action_pressed("correr"):
+		if _quiere_correr(Input.get_axis("mover_izquierda", "mover_derecha")):
 			_cambiar_estado(Estado.CORRIDA_INICIO)
 		else:
 			_cambiar_estado(Estado.ANDANDO)
@@ -728,7 +774,7 @@ func _estado_en_suelo() -> void:
 func _al_terminar_animacion() -> void:
 	match _estado:
 		Estado.CORRIDA_INICIO:
-			_cambiar_estado(Estado.CORRIDA if Input.is_action_pressed("correr") else Estado.CORRIDA_FIN)
+			_cambiar_estado(Estado.CORRIDA if _quiere_correr(Input.get_axis("mover_izquierda", "mover_derecha")) else Estado.CORRIDA_FIN)
 		Estado.CORRIDA_FIN:
 			_estado_en_suelo()
 		Estado.TRANSICION:
