@@ -1,0 +1,67 @@
+[gd_scene format=3 uid="uid://c0dl7602i2opv"]
+
+[ext_resource type="PackedScene" uid="uid://dag4bhe4t06qc" path="res://Scenes/Characters/Player/Player.tscn" id="1_my636"]
+
+[sub_resource type="RectangleShape2D" id="Rect_salida"]
+size = Vector2(900, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_techo_bajo"]
+size = Vector2(220, 32)
+
+[node name="Nivel" type="Node2D" unique_id=476186992]
+
+[node name="Fondo" type="Polygon2D" parent="." unique_id=1662589497]
+position = Vector2(-349.75, 52.285736)
+scale = Vector2(0.38249996, 0.8755102)
+color = Color(0.055, 0.071, 0.105, 1)
+polygon = PackedVector2Array(-900, -560, 3900, -560, 3899.9998, -95.35449, 3900, 420, -900, 420, -900, -511.5299)
+
+[node name="ZonaInicio" type="StaticBody2D" parent="." unique_id=629522733 groups=["plataformas_horizontales"]]
+position = Vector2(50, 16)
+
+[node name="Visual" type="Polygon2D" parent="ZonaInicio" unique_id=772195991]
+color = Color(0.17, 0.22, 0.29, 1)
+polygon = PackedVector2Array(-450, -16, 450, -16, 450, 16, -450, 16)
+
+[node name="Borde" type="Line2D" parent="ZonaInicio" unique_id=742492284]
+points = PackedVector2Array(-450, -16, 450, -16)
+width = 5.0
+default_color = Color(0.36, 0.78, 0.74, 1)
+
+[node name="Colision" type="CollisionShape2D" parent="ZonaInicio" unique_id=1680545145]
+shape = SubResource("Rect_salida")
+
+[node name="TechoDeslizamiento" type="StaticBody2D" parent="." unique_id=1026561081 groups=["plataformas_horizontales"]]
+position = Vector2(205, -66)
+
+[node name="Visual" type="Polygon2D" parent="TechoDeslizamiento" unique_id=1486296144]
+color = Color(0.23, 0.19, 0.3, 1)
+polygon = PackedVector2Array(-110, -16, 110, -16, 110, 16, -110, 16)
+
+[node name="Borde" type="Line2D" parent="TechoDeslizamiento" unique_id=1494611371]
+points = PackedVector2Array(-110, 16, 110, 16)
+width = 4.0
+default_color = Color(0.76, 0.49, 0.82, 1)
+
+[node name="Colision" type="CollisionShape2D" parent="TechoDeslizamiento" unique_id=811837160]
+shape = SubResource("Rect_techo_bajo")
+
+[node name="Personaje" parent="." unique_id=1459898953 instance=ExtResource("1_my636")]
+position = Vector2(-300, -34)
+
+[node name="Personaje2" parent="." unique_id=1045745586 instance=ExtResource("1_my636")]
+position = Vector2(-151, -38)
+
+[node name="Interfaz" type="CanvasLayer" parent="." unique_id=1019620276]
+layer = 2
+
+[node name="Ayuda" type="Label" parent="Interfaz" unique_id=963805005]
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 1120.0
+offset_bottom = 86.0
+theme_override_colors/font_color = Color(0.91, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "A/D o ←/→ moverse (correr automático) · Espacio saltar · X dash · S/↓ agacharse y deslizarse
+Mando: stick/cruceta · A saltar · B dash · Inclinación suave: andar; inclinación alta: correr
+Plataformas horizontales: subida automática al borde · Pared vertical: salta antes de resbalar"
