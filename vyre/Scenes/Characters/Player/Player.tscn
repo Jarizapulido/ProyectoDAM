@@ -3,6 +3,9 @@
 [ext_resource type="SpriteFrames" uid="uid://cahbutkwwo78c" path="res://Scenes/Characters/Player/PlayerAnimations.tres" id="1_frames"]
 [ext_resource type="Script" uid="uid://c1axj1e8qpqnu" path="res://Scripts/Characters/Player/Player.gd" id="2_script"]
 
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_n6755"]
+height = 62.0
+
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ju3a0"]
 radius = 11.0
 height = 62.0
@@ -10,12 +13,52 @@ height = 62.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_detector_escalera"]
 size = Vector2(22, 61)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_n6755"]
+size = Vector2(34, 60)
+
 [node name="Personaje" type="Node2D" unique_id=1045745586]
 
 [node name="CharacterBody2D" type="CharacterBody2D" parent="." unique_id=704144541]
 script = ExtResource("2_script")
+velocidad_andar = null
+velocidad_correr = null
+aceleracion = null
+frenado = null
+aceleracion_aerea = null
+gravedad = null
+velocidad_max_caida = null
+fuerza_salto = null
+tiempo_coyote = null
+tiempo_buffer_salto = null
+altura_salto_corto = null
+distancia_reaparicion = null
+duracion_ventana_ligero = null
 velocidad_dash = 500.0
 duracion_dash = 0.2
+velocidad_deslizamiento = null
+friccion_deslizamiento = null
+duracion_minima_deslizamiento = null
+velocidad_escalera = null
+velocidad_deslizar_pared = null
+impulso_salto_pared_x = null
+tiempo_agarre_pared = null
+fuerza_agarre_pared = null
+margen_vertical_cornisa = null
+velocidad_trepada_cornisa = null
+mirando_derecha = null
+desplazamiento_vfx_dash = null
+usar_mando = null
+indice_mando = null
+
+[node name="Hurtbox" type="Area2D" parent="CharacterBody2D" unique_id=857404039]
+collision_layer = 4
+collision_mask = 8
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D/Hurtbox" unique_id=2046167235]
+position = Vector2(-1, 3)
+shape = SubResource("CapsuleShape2D_n6755")
+debug_color = Color(0.7235781, 0.3517346, 0.0018095237, 0.41960785)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D" unique_id=1062173849]
 position = Vector2(-1.5, 3)
@@ -23,8 +66,8 @@ shape = SubResource("CapsuleShape2D_ju3a0")
 
 [node name="Camera2D" type="Camera2D" parent="CharacterBody2D" unique_id=1922078508]
 limit_left = -576
-limit_top = -347
-limit_right = 573
+limit_top = -596
+limit_right = 2920
 limit_bottom = 293
 position_smoothing_enabled = true
 position_smoothing_speed = 8.0
@@ -43,3 +86,15 @@ sprite_frames = ExtResource("1_frames")
 animation = &"ledgegrab_climb"
 frame = 7
 frame_progress = 1.0
+
+[node name="HitboxAtaque" type="Area2D" parent="CharacterBody2D" unique_id=1633510096]
+collision_layer = 8
+collision_mask = 4
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D/HitboxAtaque" unique_id=1068618923]
+position = Vector2(31, 4)
+shape = SubResource("RectangleShape2D_n6755")
+debug_color = Color(0.33648044, 0.6221929, 0.022388307, 0.41960785)
+
+[connection signal="area_entered" from="CharacterBody2D/HitboxAtaque" to="CharacterBody2D" method="_on_hitbox_ataque_area_entered"]

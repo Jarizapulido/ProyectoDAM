@@ -44,6 +44,13 @@ enum Estado {
 ## Distancia vertical desde el inicio antes de reaparecer si se cae del nivel.
 @export var distancia_reaparicion: float = 320.0
 
+@onready var hitbox_ataque: Area2D = $HitboxAtaque
+
+@export_group("Combate")
+@export var duracion_ventana_ligero := 0.12
+
+var tiempo_hitbox_ligero := 0.0
+
 @export_group("Movimientos especiales")
 ## Velocidad horizontal del dash.
 @export var velocidad_dash: float = 700.0
@@ -75,6 +82,11 @@ enum Estado {
 @export var mirando_derecha: bool = true
 ## Separación del VFX del dash hacia el lado contrario al que se avanza.
 @export var desplazamiento_vfx_dash: float = 16.0
+
+@export_group("Controles")
+## Actívalo en la instancia que debe leer el primer mando conectado.
+@export var usar_mando: bool = false
+@export var indice_mando: int = 0
 
 # Referencias a los nodos usados por el controlador.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -122,10 +134,28 @@ var _posicion_inicial := Vector2.ZERO # Punto al que reaparece si cae fuera del 
 
 # El VFX de pared se mantiene vivo mientras dure el deslizamiento.
 var _vfx_pared = null
+var _entrada_anterior: Dictionary = {}
+var _entrada_actual: Dictionary = {}
+
+# Variables de combate para no detectar mas de un golpe a la vez
+var objetivos_golpeados: Array[Area2D] = []
 
 
 ## Conecta la señal de animación, ajusta ciclos exportados como one-shot y guarda el punto inicial.
 func _ready() -> void:
+	# La escena comparte por defecto el recurso CapsuleShape2D entre sus instancias.
+	# Cada personaje necesita su propia copia porque la altura cambia al agacharse.
+	if forma_capsula != null:
+		forma_capsula = forma_capsula.duplicate() as CapsuleShape2D
+		colision.shape = forma_capsula
+	# CombatTest instancia la segunda escena Player con este nombre; el script
+	# está en CharacterBody2D, un nivel por debajo de esa instancia.
+	if get_parent().name == "Personaje2":
+		usar_mando = true
+	var mandos_conectados := Input.get_connected_joypads()
+	if usar_mando and not mandos_conectados.is_empty():
+		indice_mando = mandos_conectados[0]
+	_actualizar_entradas()
 	sprite.animation_finished.connect(_al_terminar_animacion)
 	# Estas hojas son ciclos de movimiento aunque se exportaron como animaciones puntuales.
 	for animacion in ["ladderclimb_upwardclimb", "ladderclimb_downslide"]:
@@ -137,6 +167,7 @@ func _ready() -> void:
 
 ## Actualiza timers, atiende primero los estados exclusivos y después mueve suelo/aire.
 func _physics_process(delta: float) -> void:
+	_actualizar_entradas()
 	# Si el personaje cae por debajo del nivel, restablece la posición inicial.
 	if global_position.y > _posicion_inicial.y + distancia_reaparicion:
 		global_position = _posicion_inicial
@@ -152,13 +183,18 @@ func _physics_process(delta: float) -> void:
 		_cambiar_estado(Estado.QUIETO)
 		return
 	_tiempo_bloqueo_pared = maxf(_tiempo_bloqueo_pared - delta, 0.0)
-	var direccion := Input.get_axis("mover_izquierda", "mover_derecha")
-	var vertical := Input.get_axis("mover_arriba", "mover_abajo")
+	var direccion := _eje("mover_izquierda", "mover_derecha")
+	var vertical := _eje("mover_arriba", "mover_abajo")
 	if absf(direccion) > 0.05 and _estado != Estado.TREPANDO_CORNISA:
 		_mirar(direccion)
+	# Esto activa la ventana de monitorizacion para detectar si hay alguna hurtbox en rango
+	if _accion_just_pulsada("ataque_ligero") and tiempo_hitbox_ligero <= 0.0:
+		objetivos_golpeados.clear()
+		tiempo_hitbox_ligero = duracion_ventana_ligero
+		hitbox_ataque.monitoring = true
 
 	# El buffer permite que un salto pulsado un poco antes del aterrizaje no se pierda.
-	if Input.is_action_just_pressed("saltar"):
+	if _accion_just_pulsada("saltar"):
 		_buffer_salto = tiempo_buffer_salto
 	else:
 		_buffer_salto = maxf(_buffer_salto - delta, 0.0)
@@ -171,7 +207,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_tiempo_coyote = maxf(_tiempo_coyote - delta, 0.0)
 
-	if Input.is_action_just_released("saltar") and velocity.y < altura_salto_corto:
+	if _accion_just_soltada("saltar") and velocity.y < altura_salto_corto:
 		velocity.y = altura_salto_corto
 
 	# Algunos estados controlan posición y velocidad por completo; salen antes del movimiento normal.
@@ -211,7 +247,7 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	if Input.is_action_just_pressed("dash") and _dash_disponible and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
+	if _accion_just_pulsada("dash") and _dash_disponible and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
 		_iniciar_dash(direccion)
 		move_and_slide()
 		return
@@ -232,11 +268,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_resolver_contactos()
 	_actualizar_animacion(direccion)
+	
+	if tiempo_hitbox_ligero > 0.0:
+		tiempo_hitbox_ligero -= delta
+		if tiempo_hitbox_ligero <= 0.0:
+			hitbox_ataque.monitoring = false
 
 
 ## Acelera en suelo/aire y deriva las entradas de abajo a agacharse o deslizarse.
 func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
-	var quiere_agacharse := Input.is_action_pressed("mover_abajo")
+	var quiere_agacharse := _accion_pulsada("mover_abajo")
 	if is_on_floor() and quiere_agacharse and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR]:
 		if absf(velocity.x) >= velocidad_andar * 0.72:
 			_iniciar_deslizamiento()
@@ -299,7 +340,7 @@ func _procesar_deslizamiento(delta: float) -> void:
 		_cambiar_estado(Estado.CAIDA)
 		return
 	if _tiempo_deslizamiento >= duracion_minima_deslizamiento:
-		if Input.is_action_pressed("mover_abajo"):
+		if _accion_pulsada("mover_abajo"):
 			if absf(velocity.x) < 55.0:
 				_cambiar_estado(Estado.AGACHADO)
 		else:
@@ -494,7 +535,7 @@ func _procesar_escalera(vertical: float) -> void:
 	if not _en_escalera():
 		_cambiar_estado(Estado.CAIDA if not is_on_floor() else Estado.QUIETO)
 		return
-	var horizontal := Input.get_axis("mover_izquierda", "mover_derecha")
+	var horizontal := _eje("mover_izquierda", "mover_derecha")
 	velocity.x = horizontal * velocidad_andar * 0.65
 	if absf(horizontal) > 0.05:
 		_mirar(horizontal)
@@ -607,6 +648,12 @@ func _hay_espacio_para_subir(pared_x: float, altura: float, normal_pared: Vector
 	var destino := Vector2(pared_x - normal_pared.x * (RADIO_COLISION + 1.0), altura + 4.0)
 	var impacto := _rayo_mundo(origen, destino)
 	return impacto.is_empty() or impacto.normal.y < -0.7
+
+##################################################
+#### COMBATE                                  ####
+##################################################
+func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
+	print(name, " ha recibido un golpe ligero de ", atacante.name)
 
 
 ## Guarda el punto inicial y reproduce climb mientras el cuerpo sube progresivamente.
@@ -755,14 +802,14 @@ func _actualizar_animacion(direccion: float) -> void:
 ## Decide la animación de reposo, caminar, correr o levantarse tras una transición.
 func _estado_en_suelo() -> void:
 	if forma_capsula.height < ALTURA_COLISION_NORMAL:
-		if Input.is_action_pressed("mover_abajo") or not _puede_ponerse_de_pie():
+		if _accion_pulsada("mover_abajo") or not _puede_ponerse_de_pie():
 			_cambiar_estado(Estado.AGACHADO)
 		else:
 			_cambiar_estado(Estado.LEVANTAR)
-	elif Input.is_action_pressed("mover_abajo") and not _puede_ponerse_de_pie():
+	elif _accion_pulsada("mover_abajo") and not _puede_ponerse_de_pie():
 		_cambiar_estado(Estado.AGACHADO)
 	elif absf(velocity.x) > 10.0:
-		if _quiere_correr(Input.get_axis("mover_izquierda", "mover_derecha")):
+		if _quiere_correr(_eje("mover_izquierda", "mover_derecha")):
 			_cambiar_estado(Estado.CORRIDA_INICIO)
 		else:
 			_cambiar_estado(Estado.ANDANDO)
@@ -774,7 +821,7 @@ func _estado_en_suelo() -> void:
 func _al_terminar_animacion() -> void:
 	match _estado:
 		Estado.CORRIDA_INICIO:
-			_cambiar_estado(Estado.CORRIDA if _quiere_correr(Input.get_axis("mover_izquierda", "mover_derecha")) else Estado.CORRIDA_FIN)
+			_cambiar_estado(Estado.CORRIDA if _quiere_correr(_eje("mover_izquierda", "mover_derecha")) else Estado.CORRIDA_FIN)
 		Estado.CORRIDA_FIN:
 			_estado_en_suelo()
 		Estado.TRANSICION:
@@ -789,7 +836,7 @@ func _al_terminar_animacion() -> void:
 		Estado.DESLIZAR_INICIO:
 			_cambiar_estado(Estado.DESLIZAR)
 		Estado.DESLIZAR_FIN:
-			if _puede_ponerse_de_pie() and not Input.is_action_pressed("mover_abajo"):
+			if _puede_ponerse_de_pie() and not _accion_pulsada("mover_abajo"):
 				_poner_colision_normal()
 				_estado_en_suelo()
 			else:
@@ -913,3 +960,81 @@ func _detener_vfx_pared() -> void:
 	if is_instance_valid(_vfx_pared):
 		_vfx_pared.queue_free()
 	_vfx_pared = null
+
+
+## Lee una vez por tick las entradas del dispositivo asignado a esta instancia.
+func _actualizar_entradas() -> void:
+	_entrada_anterior = _entrada_actual.duplicate()
+	_entrada_actual.clear()
+	for accion in ["mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo", "saltar", "dash", "ataque_ligero"]:
+		_entrada_actual[accion] = _leer_accion(accion)
+
+
+func _accion_pulsada(accion: String) -> bool:
+	return bool(_entrada_actual.get(accion, false))
+
+
+func _accion_just_pulsada(accion: String) -> bool:
+	return _accion_pulsada(accion) and not bool(_entrada_anterior.get(accion, false))
+
+
+func _accion_just_soltada(accion: String) -> bool:
+	return not _accion_pulsada(accion) and bool(_entrada_anterior.get(accion, false))
+
+
+func _leer_accion(accion: String) -> bool:
+	if not usar_mando:
+		match accion:
+			"mover_izquierda": return Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+			"mover_derecha": return Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+			"mover_arriba": return Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+			"mover_abajo": return Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+			"saltar": return Input.is_key_pressed(KEY_SPACE)
+			"dash": return Input.is_key_pressed(KEY_X)
+			"ataque_ligero": return Input.is_key_pressed(KEY_C)
+		return false
+	var mandos_conectados := Input.get_connected_joypads()
+	if not mandos_conectados.has(indice_mando):
+		if mandos_conectados.is_empty():
+			return false
+		indice_mando = mandos_conectados[0]
+	match accion:
+		"mover_izquierda": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) < -0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_LEFT)
+		"mover_derecha": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) > 0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_RIGHT)
+		"mover_arriba": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_Y) < -0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_UP)
+		"mover_abajo": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_Y) > 0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_DOWN)
+		"saltar": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_A)
+		"dash": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_B)
+		"ataque_ligero": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_X)
+	return false
+
+
+func _eje(accion_negativa: String, accion_positiva: String) -> float:
+	if not usar_mando:
+		return float(_accion_pulsada(accion_positiva)) - float(_accion_pulsada(accion_negativa))
+	var mandos_conectados := Input.get_connected_joypads()
+	if not mandos_conectados.has(indice_mando):
+		if mandos_conectados.is_empty():
+			return 0.0
+		indice_mando = mandos_conectados[0]
+	var valor := Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X if accion_negativa == "mover_izquierda" else JOY_AXIS_LEFT_Y)
+	if _accion_pulsada(accion_positiva) and valor < 0.2:
+		valor = 1.0
+	if _accion_pulsada(accion_negativa) and valor > -0.2:
+		valor = -1.0
+	return valor
+
+
+func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
+	if area.get_parent() == self:
+		return
+		
+	if objetivos_golpeados.has(area):
+		return
+		
+	objetivos_golpeados.append(area)
+	
+	var rival := area.get_parent() as CharacterBody2D
+	
+	if rival != null and rival.has_method("recibir_golpe_ligero"):
+		rival.recibir_golpe_ligero(self)
