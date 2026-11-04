@@ -45,10 +45,31 @@ enum Estado {
 @export var distancia_reaparicion: float = 320.0
 
 @onready var hitbox_ataque: Area2D = $HitboxAtaque
+@onready var colision_hitbox_ataque: CollisionShape2D = $HitboxAtaque/CollisionShape2D
 
 @export_group("Combate")
+@export var duracion_preparacion_ligero := 0.25
 @export var duracion_ventana_ligero := 0.12
+@export var postura_maxima := 100.0
+@export var vida_maxima := 100.0
+@export var dano_ligero := 10.0
+@export var duracion_ventana_parry := 0.18
+@export var postura_por_bloqueo_ligero := 15.0
+@export var postura_por_parry_ligero := 25.0
 
+enum EstadoDefensa {
+	SIN_DEFENSA,
+	PARRY,
+	BLOQUEO
+}
+
+var estado_defensa := EstadoDefensa.SIN_DEFENSA
+var tiempo_parry := 0.0
+
+var postura := postura_maxima
+var vida := vida_maxima
+
+var tiempo_preparacion_ligero := 0.0
 var tiempo_hitbox_ligero := 0.0
 
 @export_group("Movimientos especiales")
@@ -187,11 +208,28 @@ func _physics_process(delta: float) -> void:
 	var vertical := _eje("mover_arriba", "mover_abajo")
 	if absf(direccion) > 0.05 and _estado != Estado.TREPANDO_CORNISA:
 		_mirar(direccion)
-	# Esto activa la ventana de monitorizacion para detectar si hay alguna hurtbox en rango
-	if _accion_just_pulsada("ataque_ligero") and tiempo_hitbox_ligero <= 0.0:
+	# La preparación da tiempo al rival para reaccionar antes de que exista impacto.
+	if _accion_just_pulsada("ataque_ligero") and tiempo_preparacion_ligero <= 0.0 and tiempo_hitbox_ligero <= 0.0:
 		objetivos_golpeados.clear()
-		tiempo_hitbox_ligero = duracion_ventana_ligero
-		hitbox_ataque.monitoring = true
+		tiempo_preparacion_ligero = duracion_preparacion_ligero
+		print(get_parent().name, " prepara ataque ligero")
+	
+	if _accion_just_pulsada("defensa"):
+		estado_defensa = EstadoDefensa.PARRY
+		tiempo_parry = duracion_ventana_parry
+
+	if estado_defensa == EstadoDefensa.PARRY:
+		tiempo_parry -= delta
+
+	if tiempo_parry <= 0.0:
+		if _accion_pulsada("defensa"):
+			estado_defensa = EstadoDefensa.BLOQUEO
+		else:
+			estado_defensa = EstadoDefensa.SIN_DEFENSA
+
+	elif estado_defensa == EstadoDefensa.BLOQUEO:
+		if not _accion_pulsada("defensa"):
+			estado_defensa = EstadoDefensa.SIN_DEFENSA
 
 	# El buffer permite que un salto pulsado un poco antes del aterrizaje no se pierda.
 	if _accion_just_pulsada("saltar"):
@@ -269,7 +307,13 @@ func _physics_process(delta: float) -> void:
 	_resolver_contactos()
 	_actualizar_animacion(direccion)
 	
-	if tiempo_hitbox_ligero > 0.0:
+	if tiempo_preparacion_ligero > 0.0:
+		tiempo_preparacion_ligero -= delta
+		if tiempo_preparacion_ligero <= 0.0:
+			tiempo_hitbox_ligero = duracion_ventana_ligero
+			hitbox_ataque.monitoring = true
+			print(get_parent().name, " golpea")
+	elif tiempo_hitbox_ligero > 0.0:
 		tiempo_hitbox_ligero -= delta
 		if tiempo_hitbox_ligero <= 0.0:
 			hitbox_ataque.monitoring = false
@@ -653,8 +697,40 @@ func _hay_espacio_para_subir(pared_x: float, altura: float, normal_pared: Vector
 #### COMBATE                                  ####
 ##################################################
 func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
-	print(name, " ha recibido un golpe ligero de ", atacante.name)
+	match estado_defensa:
+		EstadoDefensa.PARRY:
+			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
+			atacante.recibir_parry(self, postura_por_parry_ligero)
 
+		EstadoDefensa.BLOQUEO:
+			postura -= postura_por_bloqueo_ligero
+			print(get_parent().name, " bloquea. Postura: ", postura)
+
+			if postura <= 0.0:
+				print(get_parent().name, " ha roto su postura")
+				postura = postura_maxima
+
+		EstadoDefensa.SIN_DEFENSA:
+			vida -= dano_ligero
+			print(get_parent().name, " recibe daño. Vida: ", vida)
+
+			if vida <= 0.0:
+				print(get_parent().name, " ha sido derrotado")
+				vida = vida_maxima
+
+func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
+	postura -= dano_postura
+	print(
+		get_parent().name,
+		" recibe parry de ",
+		defensor.get_parent().name,
+		". Postura: ",
+		postura
+	)
+
+	if postura <= 0.0:
+		print(get_parent().name, " ha roto su postura")
+		postura = postura_maxima
 
 ## Guarda el punto inicial y reproduce climb mientras el cuerpo sube progresivamente.
 func _iniciar_subida_cornisa(normal_pared: Vector2) -> void:
@@ -916,6 +992,15 @@ func _cambiar_estado(nuevo: Estado) -> void:
 ## Refleja horizontalmente el sprite según la dirección de movimiento deseada.
 func _mirar(direccion: float) -> void:
 	sprite.flip_h = (direccion > 0.0) != mirando_derecha
+	_actualizar_lado_hitbox(direccion)
+
+
+## Coloca la hitbox al lado al que mira el personaje, sin cambiar su distancia.
+func _actualizar_lado_hitbox(direccion: float) -> void:
+	if colision_hitbox_ataque == null or is_zero_approx(direccion):
+		return
+	var distancia := absf(colision_hitbox_ataque.position.x)
+	colision_hitbox_ataque.position.x = distancia * signf(direccion)
 
 
 ## Evita reiniciar una animación si ya se está reproduciendo.
@@ -966,7 +1051,7 @@ func _detener_vfx_pared() -> void:
 func _actualizar_entradas() -> void:
 	_entrada_anterior = _entrada_actual.duplicate()
 	_entrada_actual.clear()
-	for accion in ["mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo", "saltar", "dash", "ataque_ligero"]:
+	for accion in ["mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo", "saltar", "dash", "ataque_ligero", "defensa"]:
 		_entrada_actual[accion] = _leer_accion(accion)
 
 
@@ -992,6 +1077,7 @@ func _leer_accion(accion: String) -> bool:
 			"saltar": return Input.is_key_pressed(KEY_SPACE)
 			"dash": return Input.is_key_pressed(KEY_X)
 			"ataque_ligero": return Input.is_key_pressed(KEY_C)
+			"defensa": return Input.is_key_pressed(KEY_L)
 		return false
 	var mandos_conectados := Input.get_connected_joypads()
 	if not mandos_conectados.has(indice_mando):
@@ -1006,6 +1092,7 @@ func _leer_accion(accion: String) -> bool:
 		"saltar": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_A)
 		"dash": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_B)
 		"ataque_ligero": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_X)
+		"defensa": return Input.is_joy_button_pressed(indice_mando, 9)
 	return false
 
 
