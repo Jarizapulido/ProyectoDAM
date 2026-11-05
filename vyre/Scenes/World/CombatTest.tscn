@@ -52,6 +52,13 @@ position = Vector2(-300, -34)
 [node name="Personaje2" parent="." unique_id=1045745586 instance=ExtResource("1_my636")]
 position = Vector2(-151, -38)
 
+[editable path="Personaje"]
+[editable path="Personaje2"]
+
+[node name="CharacterBody2D" parent="Personaje2" index="0"]
+usar_mando = true
+indice_mando = 0
+
 [node name="Interfaz" type="CanvasLayer" parent="." unique_id=1019620276]
 layer = 2
 

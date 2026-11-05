@@ -1,5 +1,6 @@
 # Controlador de plataformas 2D. El script está en el CharacterBody2D del personaje.
 # Cada estado representa una acción que necesita conservar su animación o su física.
+# Secciones: configuración, ciclo principal, movimiento, combate, presentación y controles.
 extends CharacterBody2D
 
 ## Estados de movimiento y animaciones de transición.
@@ -44,6 +45,7 @@ enum Estado {
 ## Distancia vertical desde el inicio antes de reaparecer si se cae del nivel.
 @export var distancia_reaparicion: float = 320.0
 
+# Referencias a nodos usados por combate.
 @onready var hitbox_ataque: Area2D = $HitboxAtaque
 @onready var colision_hitbox_ataque: CollisionShape2D = $HitboxAtaque/CollisionShape2D
 
@@ -105,9 +107,25 @@ var tiempo_hitbox_ligero := 0.0
 @export var desplazamiento_vfx_dash: float = 16.0
 
 @export_group("Controles")
-## Actívalo en la instancia que debe leer el primer mando conectado.
+## Actívalo en esta instancia para leer el mando indicado abajo.
 @export var usar_mando: bool = false
+## Identificador del mando asignado a esta instancia (visible en los dispositivos conectados).
 @export var indice_mando: int = 0
+
+@export_group("Teclas del teclado")
+## Las teclas se configuran por instancia para permitir varios jugadores con teclado.
+@export var tecla_izquierda: Key = KEY_A
+@export var tecla_izquierda_secundaria: Key = KEY_LEFT
+@export var tecla_derecha: Key = KEY_D
+@export var tecla_derecha_secundaria: Key = KEY_RIGHT
+@export var tecla_arriba: Key = KEY_W
+@export var tecla_arriba_secundaria: Key = KEY_UP
+@export var tecla_abajo: Key = KEY_S
+@export var tecla_abajo_secundaria: Key = KEY_DOWN
+@export var tecla_saltar: Key = KEY_SPACE
+@export var tecla_dash: Key = KEY_X
+@export var tecla_ataque_ligero: Key = KEY_J
+@export var tecla_defensa: Key = KEY_L
 
 # Referencias a los nodos usados por el controlador.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -129,7 +147,7 @@ const UMBRAL_CARRERA_MANDO := 0.75
 const GRUPO_PLATAFORMAS_HORIZONTALES: StringName = &"plataformas_horizontales"
 const GRUPO_PAREDES_VERTICALES: StringName = &"paredes_verticales"
 
-# Estado actual y temporizadores de movimiento.
+# Estado interno: temporizadores y disponibilidad de movimiento.
 var _estado: Estado = Estado.QUIETO # Animación y reglas físicas que se ejecutan ahora.
 var _tiempo_coyote := 0.0 # Tiempo breve para saltar después de salir del borde.
 var _buffer_salto := 0.0 # Salto recordado hasta que pueda ejecutarse.
@@ -143,25 +161,28 @@ var _dash_disponible := true # Solo hay un dash antes de aterrizar o saltar desd
 var _tiempo_deslizamiento := 0.0 # Duración actual del slide.
 var _estaba_en_suelo := false # Permite detectar el instante del aterrizaje.
 
-# Punto al que se coloca al personaje al alcanzar el borde de una plataforma.
+# Estado interno: subida de cornisas.
 var _objetivo_cornisa := Vector2.ZERO # Posición final sobre la plataforma.
 var _inicio_subida_cornisa := Vector2.ZERO # Posición desde la que empieza a trepar.
 var _progreso_subida_cornisa := 0.0 # Progreso de la subida entre 0 y 1.
 var _duracion_subida_cornisa := 0.5 # Duración de la animación ledgegrab_climb.
 
-# La normal señala hacia fuera de una pared y permite saltar y orientar el sprite.
+# Estado interno: contacto con paredes y punto de reaparición.
 var _normal_pared_actual := Vector2.ZERO # Normal de la última pared tocada.
 var _posicion_inicial := Vector2.ZERO # Punto al que reaparece si cae fuera del nivel.
 
-# El VFX de pared se mantiene vivo mientras dure el deslizamiento.
+# Estado interno: efectos visuales y entradas muestreadas.
 var _vfx_pared = null
 var _entrada_anterior: Dictionary = {}
 var _entrada_actual: Dictionary = {}
 
-# Variables de combate para no detectar mas de un golpe a la vez
+# Estado interno: combate y objetivos alcanzados por el ataque actual.
 var objetivos_golpeados: Array[Area2D] = []
 
 
+##################################################
+#### CICLO DE VIDA Y BUCLE PRINCIPAL          ####
+##################################################
 ## Conecta la señal de animación, ajusta ciclos exportados como one-shot y guarda el punto inicial.
 func _ready() -> void:
 	# La escena comparte por defecto el recurso CapsuleShape2D entre sus instancias.
@@ -169,13 +190,6 @@ func _ready() -> void:
 	if forma_capsula != null:
 		forma_capsula = forma_capsula.duplicate() as CapsuleShape2D
 		colision.shape = forma_capsula
-	# CombatTest instancia la segunda escena Player con este nombre; el script
-	# está en CharacterBody2D, un nivel por debajo de esa instancia.
-	if get_parent().name == "Personaje2":
-		usar_mando = true
-	var mandos_conectados := Input.get_connected_joypads()
-	if usar_mando and not mandos_conectados.is_empty():
-		indice_mando = mandos_conectados[0]
 	_actualizar_entradas()
 	sprite.animation_finished.connect(_al_terminar_animacion)
 	# Estas hojas son ciclos de movimiento aunque se exportaron como animaciones puntuales.
@@ -319,6 +333,9 @@ func _physics_process(delta: float) -> void:
 			hitbox_ataque.monitoring = false
 
 
+##################################################
+#### MOVIMIENTO TERRESTRE Y SALTOS            ####
+##################################################
 ## Acelera en suelo/aire y deriva las entradas de abajo a agacharse o deslizarse.
 func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
 	var quiere_agacharse := _accion_pulsada("mover_abajo")
@@ -427,6 +444,9 @@ func _saltar_de_pared() -> void:
 	_cambiar_estado(Estado.SALTO)
 
 
+##################################################
+#### MOVIMIENTO EN PAREDES                    ####
+##################################################
 ## Mantiene el contacto contra el muro y espera el salto durante una ventana breve.
 func _procesar_agarre_pared(delta: float) -> void:
 	# El salto tiene prioridad; si no llega, el temporizador libera el agarre.
@@ -445,8 +465,6 @@ func _procesar_agarre_pared(delta: float) -> void:
 	velocity = Vector2(-_normal_pared_actual.x * fuerza_agarre_pared, 0.0)
 	if _tiempo_agarre_pared <= 0.0:
 		_cambiar_estado(Estado.DESLIZANDO_PARED)
-	else:
-		_reproducir("sideclimb_staticstand")
 
 
 ## Si no hubo salto, deja caer al personaje con una velocidad máxima controlada.
@@ -532,6 +550,9 @@ func _colision_lateral_en_grupo(grupo: StringName) -> KinematicCollision2D:
 	return null
 
 
+##################################################
+#### DASH Y ESCALERAS                         ####
+##################################################
 ## Consume el dash y fija una dirección horizontal hasta que termina.
 func _iniciar_dash(direccion: float) -> void:
 	_direccion_dash = signf(direccion) if absf(direccion) > 0.05 else (1.0 if mirando_derecha else -1.0)
@@ -616,6 +637,9 @@ func _en_escalera() -> bool:
 	return _escalera_cercana() != null
 
 
+##################################################
+#### CONTACTOS Y DETECCIÓN DE CORNISAS        ####
+##################################################
 ## Resuelve aterrizajes y activa la mecánica adecuada según el tipo de superficie.
 func _resolver_contactos() -> void:
 	if is_on_floor():
@@ -732,6 +756,9 @@ func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
 		print(get_parent().name, " ha roto su postura")
 		postura = postura_maxima
 
+##################################################
+#### SUBIDA DE CORNISAS                       ####
+##################################################
 ## Guarda el punto inicial y reproduce climb mientras el cuerpo sube progresivamente.
 func _iniciar_subida_cornisa(normal_pared: Vector2) -> void:
 	_inicio_subida_cornisa = global_position
@@ -795,6 +822,9 @@ func _rayo_mundo(origen: Vector2, destino: Vector2) -> Dictionary:
 	return get_world_2d().direct_space_state.intersect_ray(parametros)
 
 
+##################################################
+#### COLISIONES Y POSTURA                     ####
+##################################################
 ## Reduce la cápsula y la baja para mantener los pies en el mismo sitio.
 func _poner_colision_agachada() -> void:
 	if forma_capsula == null:
@@ -820,6 +850,9 @@ func _puede_ponerse_de_pie() -> bool:
 	return not test_move(global_transform, Vector2.UP * subida)
 
 
+##################################################
+#### ANIMACIÓN Y MÁQUINA DE ESTADOS            ####
+##################################################
 ## Escoge animaciones de suelo, salto, caída y carrera sin interrumpir estados especiales.
 func _actualizar_animacion(direccion: float) -> void:
 	if _estado == Estado.AGACHADO:
@@ -923,6 +956,8 @@ func _al_terminar_animacion() -> void:
 			_estado_en_suelo()
 		Estado.SALIR_ESCALERA:
 			_estado_en_suelo()
+		Estado.AGARRADO_PARED:
+			_reproducir("wallslide_loop")
 		Estado.DESLIZANDO_PARED:
 			_reproducir("wallslide_loop")
 		Estado.TREPANDO_CORNISA:
@@ -980,15 +1015,20 @@ func _cambiar_estado(nuevo: Estado) -> void:
 		Estado.SALIR_ESCALERA:
 			_reproducir("ladderclimb_edgeclimb")
 		Estado.AGARRADO_PARED:
-			_reproducir("sideclimb_staticstand")
+			_reproducir("wallslide_contact")
 			_iniciar_vfx_pared()
 		Estado.DESLIZANDO_PARED:
-			_reproducir("wallslide_contact")
+			# Si contact sigue en curso, se conserva hasta que termine.
+			if sprite.animation != "wallslide_contact":
+				_reproducir("wallslide_loop")
 			_iniciar_vfx_pared()
 		Estado.TREPANDO_CORNISA:
 			_reproducir("ledgegrab_climb", velocidad_trepada_cornisa)
 
 
+##################################################
+#### ORIENTACIÓN Y EFECTOS VISUALES            ####
+##################################################
 ## Refleja horizontalmente el sprite según la dirección de movimiento deseada.
 func _mirar(direccion: float) -> void:
 	sprite.flip_h = (direccion > 0.0) != mirando_derecha
@@ -1047,6 +1087,9 @@ func _detener_vfx_pared() -> void:
 	_vfx_pared = null
 
 
+##################################################
+#### ENTRADAS DE TECLADO Y MANDO               ####
+##################################################
 ## Lee una vez por tick las entradas del dispositivo asignado a esta instancia.
 func _actualizar_entradas() -> void:
 	_entrada_anterior = _entrada_actual.duplicate()
@@ -1070,20 +1113,18 @@ func _accion_just_soltada(accion: String) -> bool:
 func _leer_accion(accion: String) -> bool:
 	if not usar_mando:
 		match accion:
-			"mover_izquierda": return Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-			"mover_derecha": return Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-			"mover_arriba": return Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-			"mover_abajo": return Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-			"saltar": return Input.is_key_pressed(KEY_SPACE)
-			"dash": return Input.is_key_pressed(KEY_X)
-			"ataque_ligero": return Input.is_key_pressed(KEY_C)
-			"defensa": return Input.is_key_pressed(KEY_L)
+			"mover_izquierda": return _tecla_pulsada(tecla_izquierda, tecla_izquierda_secundaria)
+			"mover_derecha": return _tecla_pulsada(tecla_derecha, tecla_derecha_secundaria)
+			"mover_arriba": return _tecla_pulsada(tecla_arriba, tecla_arriba_secundaria)
+			"mover_abajo": return _tecla_pulsada(tecla_abajo, tecla_abajo_secundaria)
+			"saltar": return _tecla_pulsada(tecla_saltar)
+			"dash": return _tecla_pulsada(tecla_dash)
+			"ataque_ligero": return _tecla_pulsada(tecla_ataque_ligero)
+			"defensa": return _tecla_pulsada(tecla_defensa)
 		return false
 	var mandos_conectados := Input.get_connected_joypads()
 	if not mandos_conectados.has(indice_mando):
-		if mandos_conectados.is_empty():
-			return false
-		indice_mando = mandos_conectados[0]
+		return false
 	match accion:
 		"mover_izquierda": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) < -0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_LEFT)
 		"mover_derecha": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) > 0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_RIGHT)
@@ -1096,14 +1137,18 @@ func _leer_accion(accion: String) -> bool:
 	return false
 
 
+func _tecla_pulsada(tecla_principal: Key, tecla_secundaria: Key = KEY_NONE) -> bool:
+	return Input.is_key_pressed(tecla_principal) or (
+		tecla_secundaria != KEY_NONE and Input.is_key_pressed(tecla_secundaria)
+	)
+
+
 func _eje(accion_negativa: String, accion_positiva: String) -> float:
 	if not usar_mando:
 		return float(_accion_pulsada(accion_positiva)) - float(_accion_pulsada(accion_negativa))
 	var mandos_conectados := Input.get_connected_joypads()
 	if not mandos_conectados.has(indice_mando):
-		if mandos_conectados.is_empty():
-			return 0.0
-		indice_mando = mandos_conectados[0]
+		return 0.0
 	var valor := Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X if accion_negativa == "mover_izquierda" else JOY_AXIS_LEFT_Y)
 	if _accion_pulsada(accion_positiva) and valor < 0.2:
 		valor = 1.0
@@ -1112,6 +1157,9 @@ func _eje(accion_negativa: String, accion_positiva: String) -> float:
 	return valor
 
 
+##################################################
+#### SEÑALES DE COMBATE                       ####
+##################################################
 func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
 	if area.get_parent() == self:
 		return

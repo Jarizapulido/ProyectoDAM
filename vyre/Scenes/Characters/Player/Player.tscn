@@ -47,8 +47,6 @@ margen_vertical_cornisa = null
 velocidad_trepada_cornisa = null
 mirando_derecha = null
 desplazamiento_vfx_dash = null
-usar_mando = null
-indice_mando = null
 
 [node name="Hurtbox" type="Area2D" parent="CharacterBody2D" unique_id=857404039]
 collision_layer = 4
