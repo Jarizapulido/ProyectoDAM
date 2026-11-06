@@ -56,8 +56,8 @@ shape = SubResource("RectangleShape2D_detector_escalera")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="CharacterBody2D" unique_id=529735503]
 sprite_frames = ExtResource("1_frames")
-animation = &"ledgegrab_climb"
-frame = 7
+animation = &"attack1"
+frame = 9
 frame_progress = 1.0
 
 [node name="HitboxAtaque" type="Area2D" parent="CharacterBody2D" unique_id=1633510096]
@@ -70,4 +70,5 @@ position = Vector2(31, 4)
 shape = SubResource("RectangleShape2D_n6755")
 debug_color = Color(0.33648044, 0.6221929, 0.022388307, 0.41960785)
 
+[connection signal="frame_changed" from="CharacterBody2D/AnimatedSprite2D" to="CharacterBody2D" method="_al_cambiar_frame"]
 [connection signal="area_entered" from="CharacterBody2D/HitboxAtaque" to="CharacterBody2D" method="_on_hitbox_ataque_area_entered"]

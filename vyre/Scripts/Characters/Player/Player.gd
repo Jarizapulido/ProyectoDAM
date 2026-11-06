@@ -15,7 +15,7 @@ enum Estado {
 	DASH_INICIO, DASH, DASH_FIN,
 	# Escaleras, agarre temporal en paredes y subida progresiva de plataformas.
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
-	TREPANDO_CORNISA
+	TREPANDO_CORNISA, ATACANDO
 }
 
 ## Valores editables desde el Inspector para ajustar la respuesta del personaje.
@@ -50,14 +50,21 @@ enum Estado {
 @onready var colision_hitbox_ataque: CollisionShape2D = $HitboxAtaque/CollisionShape2D
 
 @export_group("Combate")
-@export var duracion_preparacion_ligero := 0.25
-@export var duracion_ventana_ligero := 0.12
 @export var postura_maxima := 100.0
 @export var vida_maxima := 100.0
 @export var dano_ligero := 10.0
 @export var duracion_ventana_parry := 0.18
 @export var postura_por_bloqueo_ligero := 15.0
 @export var postura_por_parry_ligero := 25.0
+
+@export_subgroup("Combo ligero")
+@export var duracion_preparacion_ligero := 0.25
+@export var duracion_ventana_ligero := 0.12
+## Golpes máximos que se pueden encadenar.
+@export_range(1, 4) var pasos_combo_ligero: int = 4
+## Punto de la animación (0-1) desde el que se permite encadenar.
+@export_range(0.3, 0.95, 0.05) var fraccion_cancelacion := 0.6
+
 
 enum EstadoDefensa {
 	SIN_DEFENSA,
@@ -70,9 +77,6 @@ var tiempo_parry := 0.0
 
 var postura := postura_maxima
 var vida := vida_maxima
-
-var tiempo_preparacion_ligero := 0.0
-var tiempo_hitbox_ligero := 0.0
 
 @export_group("Movimientos especiales")
 ## Velocidad horizontal del dash.
@@ -178,6 +182,14 @@ var _entrada_actual: Dictionary = {}
 
 # Estado interno: combate y objetivos alcanzados por el ataque actual.
 var objetivos_golpeados: Array[Area2D] = []
+var combo_paso := 0
+var ataque_buffereado := false
+var en_recuperacion := false
+
+## Frames (0-indexados) en los que cada golpe está activo.
+var frame_inicio_impacto := [4, 3, 3, 3]
+## Frames (0-indexados) después de los cuales se desactiva la hitbox.
+var frame_fin_impacto := [6, 5, 5, 5]
 
 
 ##################################################
@@ -223,10 +235,8 @@ func _physics_process(delta: float) -> void:
 	if absf(direccion) > 0.05 and _estado != Estado.TREPANDO_CORNISA:
 		_mirar(direccion)
 	# La preparación da tiempo al rival para reaccionar antes de que exista impacto.
-	if _accion_just_pulsada("ataque_ligero") and tiempo_preparacion_ligero <= 0.0 and tiempo_hitbox_ligero <= 0.0:
-		objetivos_golpeados.clear()
-		tiempo_preparacion_ligero = duracion_preparacion_ligero
-		print(get_parent().name, " prepara ataque ligero")
+	if _accion_just_pulsada("ataque_ligero"):
+		_iniciar_o_encadenar_ataque()
 	
 	if _accion_just_pulsada("defensa"):
 		estado_defensa = EstadoDefensa.PARRY
@@ -295,17 +305,17 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# Las zonas del grupo "escaleras" se activan con arriba o abajo.
-	if _intentar_entrar_escalera(vertical):
+	if _estado != Estado.ATACANDO and _intentar_entrar_escalera(vertical):
 		move_and_slide()
 		return
 
-	if _accion_just_pulsada("dash") and _dash_disponible and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
+	if _accion_just_pulsada("dash") and _dash_disponible and _estado != Estado.ATACANDO and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
 		_iniciar_dash(direccion)
 		move_and_slide()
 		return
 
 	# El salto normal solo se consume desde el suelo o dentro de la ventana de coyote.
-	if _buffer_salto > 0.0 and (is_on_floor() or _tiempo_coyote > 0.0):
+	if _buffer_salto > 0.0 and _estado != Estado.ATACANDO and (is_on_floor() or _tiempo_coyote > 0.0):
 		_iniciar_salto()
 
 	if _estado in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR]:
@@ -320,17 +330,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_resolver_contactos()
 	_actualizar_animacion(direccion)
-	
-	if tiempo_preparacion_ligero > 0.0:
-		tiempo_preparacion_ligero -= delta
-		if tiempo_preparacion_ligero <= 0.0:
-			tiempo_hitbox_ligero = duracion_ventana_ligero
-			hitbox_ataque.monitoring = true
-			print(get_parent().name, " golpea")
-	elif tiempo_hitbox_ligero > 0.0:
-		tiempo_hitbox_ligero -= delta
-		if tiempo_hitbox_ligero <= 0.0:
-			hitbox_ataque.monitoring = false
 
 
 ##################################################
@@ -338,7 +337,7 @@ func _physics_process(delta: float) -> void:
 ##################################################
 ## Acelera en suelo/aire y deriva las entradas de abajo a agacharse o deslizarse.
 func _procesar_movimiento_normal(delta: float, direccion: float) -> void:
-	var quiere_agacharse := _accion_pulsada("mover_abajo")
+	var quiere_agacharse := _accion_pulsada("mover_abajo") and _estado != Estado.ATACANDO
 	if is_on_floor() and quiere_agacharse and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR]:
 		if absf(velocity.x) >= velocidad_andar * 0.72:
 			_iniciar_deslizamiento()
@@ -644,13 +643,13 @@ func _en_escalera() -> bool:
 func _resolver_contactos() -> void:
 	if is_on_floor():
 		var contacto_vertical_suelo := _colision_lateral_en_grupo(GRUPO_PAREDES_VERTICALES)
-		if contacto_vertical_suelo != null:
+		if contacto_vertical_suelo != null and _estado != Estado.ATACANDO:
 			_normal_pared_actual = contacto_vertical_suelo.get_normal()
 			if _buscar_cornisa(_normal_pared_actual, contacto_vertical_suelo):
 				_iniciar_subida_cornisa(_normal_pared_actual)
 				return
 		_dash_disponible = true
-		if not _estaba_en_suelo and _estado not in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.TREPANDO_CORNISA]:
+		if not _estaba_en_suelo and _estado not in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.TREPANDO_CORNISA, Estado.ATACANDO]:
 			_cambiar_estado(Estado.ATERRIZAJE)
 		elif _estado in [Estado.CAIDA, Estado.SALTO, Estado.TRANSICION, Estado.DESLIZANDO_PARED, Estado.AGARRADO_PARED]:
 			_cambiar_estado(Estado.ATERRIZAJE)
@@ -661,7 +660,7 @@ func _resolver_contactos() -> void:
 	# Tras un salto de pared se ignora el contacto unos instantes para poder despegar.
 	if not is_on_wall() or _tiempo_bloqueo_pared > 0.0:
 		return
-	if _estado in [Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA]:
+	if _estado in [Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.ATACANDO]:
 		return
 
 	# Las plataformas horizontales suben al personaje automáticamente al alcanzar el borde.
@@ -755,6 +754,33 @@ func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
 	if postura <= 0.0:
 		print(get_parent().name, " ha roto su postura")
 		postura = postura_maxima
+
+
+## Inicia el combo o guarda la pulsación si ya se está atacando.
+func _iniciar_o_encadenar_ataque() -> void:
+	# Si ya estamos atacando, guardamos la pulsación para el siguiente golpe.
+	if _estado == Estado.ATACANDO:
+		if not en_recuperacion:
+			ataque_buffereado = true
+		return
+
+	if not is_on_floor():
+		return
+
+	combo_paso = 1
+	_cambiar_estado(Estado.ATACANDO)
+	_reproducir_paso_combo()
+
+
+## Reinicia los tiempos y la hitbox del golpe actual y reproduce su animación.
+func _reproducir_paso_combo() -> void:
+	en_recuperacion = false
+	ataque_buffereado = false
+	hitbox_ataque.monitoring = false
+	objetivos_golpeados.clear()
+	sprite.play("attack%d" % combo_paso)
+	print(get_parent().name, " ataque ligero ", combo_paso)
+
 
 ##################################################
 #### SUBIDA DE CORNISAS                       ####
@@ -855,6 +881,9 @@ func _puede_ponerse_de_pie() -> bool:
 ##################################################
 ## Escoge animaciones de suelo, salto, caída y carrera sin interrumpir estados especiales.
 func _actualizar_animacion(direccion: float) -> void:
+	if _estado == Estado.ATACANDO:
+		return
+
 	if _estado == Estado.AGACHADO:
 		if not is_on_floor():
 			_cambiar_estado(Estado.CAIDA)
@@ -962,6 +991,24 @@ func _al_terminar_animacion() -> void:
 			_reproducir("wallslide_loop")
 		Estado.TREPANDO_CORNISA:
 			_finalizar_subida_cornisa()
+		Estado.ATACANDO:
+			if not en_recuperacion:
+				if ataque_buffereado and combo_paso < pasos_combo_ligero:
+					combo_paso += 1
+					_reproducir_paso_combo()
+				else:
+					en_recuperacion = true
+					ataque_buffereado = false
+					hitbox_ataque.monitoring = false
+					sprite.play("attack%d_recover" % combo_paso)
+			else:
+				combo_paso = 0
+				en_recuperacion = false
+				hitbox_ataque.monitoring = false
+				if is_on_floor():
+					_estado_en_suelo()
+				else:
+					_cambiar_estado(Estado.CAIDA)
 
 
 ## Cambia el estado una sola vez y asocia ese estado con su animación.
@@ -1173,3 +1220,36 @@ func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
 	
 	if rival != null and rival.has_method("recibir_golpe_ligero"):
 		rival.recibir_golpe_ligero(self)
+
+
+## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
+func _al_cambiar_frame() -> void:
+	if _estado != Estado.ATACANDO or en_recuperacion:
+		return
+	if String(sprite.animation) != "attack%d" % combo_paso:
+		return
+
+	var idx := combo_paso - 1
+
+	# Activa la hitbox justo en el frame de impacto del golpe actual.
+	if sprite.frame == frame_inicio_impacto[idx]:
+		hitbox_ataque.monitoring = true
+		objetivos_golpeados.clear()
+		print(get_parent().name, " golpea en frame ", sprite.frame)
+
+	# Desactiva la hitbox al salir de la ventana de impacto.
+	if sprite.frame > frame_fin_impacto[idx]:
+		hitbox_ataque.monitoring = false
+
+	var total := sprite.sprite_frames.get_frame_count(sprite.animation)
+	var frame_cancelacion := int(total * fraccion_cancelacion)
+
+	# Solo encadena si el jugador volvió a pulsar durante el golpe.
+	if ataque_buffereado and sprite.frame >= frame_cancelacion:
+		_avanzar_combo()
+## Avanza al siguiente paso del combo si aún quedan golpes disponibles.
+func _avanzar_combo() -> void:
+	if combo_paso >= pasos_combo_ligero:
+		return
+	combo_paso += 1
+	_reproducir_paso_combo()
