@@ -15,7 +15,9 @@ enum Estado {
 	DASH_INICIO, DASH, DASH_FIN,
 	# Escaleras, agarre temporal en paredes y subida progresiva de plataformas.
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
-	TREPANDO_CORNISA, ATACANDO
+	TREPANDO_CORNISA,
+	# Combate
+	 ATACANDO, GOLPEADO
 }
 
 ## Valores editables desde el Inspector para ajustar la respuesta del personaje.
@@ -56,6 +58,8 @@ enum Estado {
 @export var duracion_ventana_parry := 0.18
 @export var postura_por_bloqueo_ligero := 15.0
 @export var postura_por_parry_ligero := 25.0
+## Velocidad horizontal con la que se empuja al jugador al recibir un golpe.
+@export var empuje_golpe := 140.0
 
 @export_subgroup("Combo ligero")
 @export var duracion_preparacion_ligero := 0.25
@@ -187,7 +191,7 @@ var ataque_buffereado := false
 var en_recuperacion := false
 
 ## Frames (0-indexados) en los que cada golpe está activo.
-var frame_inicio_impacto := [4, 3, 3, 3]
+var frame_inicio_impacto := [5, 3, 3, 3]
 ## Frames (0-indexados) después de los cuales se desactiva la hitbox.
 var frame_fin_impacto := [6, 5, 5, 5]
 
@@ -229,6 +233,14 @@ func _physics_process(delta: float) -> void:
 		_estaba_en_suelo = false
 		_cambiar_estado(Estado.QUIETO)
 		return
+	
+	if _estado == Estado.GOLPEADO:
+		velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
+		if not is_on_floor():
+			velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+		move_and_slide()
+		return
+			
 	_tiempo_bloqueo_pared = maxf(_tiempo_bloqueo_pared - delta, 0.0)
 	var direccion := _eje("mover_izquierda", "mover_derecha")
 	var vertical := _eje("mover_arriba", "mover_abajo")
@@ -740,6 +752,8 @@ func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
 			if vida <= 0.0:
 				print(get_parent().name, " ha sido derrotado")
 				vida = vida_maxima
+			else:
+				_entrar_golpeado(atacante)
 
 func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
 	postura -= dano_postura
@@ -780,6 +794,31 @@ func _reproducir_paso_combo() -> void:
 	objetivos_golpeados.clear()
 	sprite.play("attack%d" % combo_paso)
 	print(get_parent().name, " ataque ligero ", combo_paso)
+	
+##################################################
+#### RECIBIR GOLPES                           ####
+##################################################
+## Interrumpe lo que esté haciendo, lo empuja lejos del atacante y reproduce la animación de golpe.
+func _entrar_golpeado(atacante: CharacterBody2D) -> void:
+	# Si estaba trepando, la subida se cancela: cuenta como golpe en el aire y acaba en caída.
+	var trepando := _estado == Estado.TREPANDO_CORNISA
+
+	hitbox_ataque.monitoring = false
+	combo_paso = 0
+	ataque_buffereado = false
+	en_recuperacion = false
+	_tiempo_dash = 0.0
+	_buffer_salto = 0.0
+
+	var direccion_empuje := signf(global_position.x - atacante.global_position.x)
+	if direccion_empuje == 0.0:
+		direccion_empuje = -1.0 if mirando_derecha else 1.0
+	velocity = Vector2(direccion_empuje * empuje_golpe, 0.0)
+
+	_cambiar_estado(Estado.GOLPEADO)
+	# Durante la subida la posición se mueve a mano, así que is_on_floor() no es fiable.
+	var en_suelo := is_on_floor() and not trepando
+	sprite.play("hit" if en_suelo else "air_hit")
 
 
 ##################################################
@@ -1009,6 +1048,11 @@ func _al_terminar_animacion() -> void:
 					_estado_en_suelo()
 				else:
 					_cambiar_estado(Estado.CAIDA)
+		Estado.GOLPEADO:
+			if is_on_floor():
+				_estado_en_suelo()
+			else:
+				_cambiar_estado(Estado.CAIDA)
 
 
 ## Cambia el estado una sola vez y asocia ese estado con su animación.
