@@ -146,6 +146,7 @@ var _tiempo_dash := 0.0 # Tiempo restante de dash.
 var _tiempo_bloqueo_pared := 0.0 # Evita pegarse otra vez justo después de impulsarse.
 var _tiempo_agarre_pared := 0.0 # Cuenta atrás hasta empezar a resbalar.
 
+
 # Direcciones y disponibilidad de movimientos que se reinician al aterrizar.
 var _direccion_dash := 1.0 # Dirección fija durante el dash.
 var _dash_disponible := true # Solo hay un dash antes de aterrizar o saltar desde pared.
