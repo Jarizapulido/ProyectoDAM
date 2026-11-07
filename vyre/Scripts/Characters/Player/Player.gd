@@ -2,6 +2,9 @@
 # Cada estado representa una acción que necesita conservar su animación o su física.
 # Secciones: configuración, ciclo principal, movimiento, combate, presentación y controles.
 extends CharacterBody2D
+# Asi uso las estaidsticas del script y queda mas ordenado
+@onready var estadisticas: Estadisticas = $Estadisticas
+@onready var hurtbox: Area2D = $Hurtbox
 
 ## Estados de movimiento y animaciones de transición.
 enum Estado {
@@ -17,7 +20,7 @@ enum Estado {
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
 	TREPANDO_CORNISA,
 	# Combate
-	 ATACANDO, GOLPEADO
+		ATACANDO, GOLPEADO, MUERTO
 }
 
 ## Valores editables desde el Inspector para ajustar la respuesta del personaje.
@@ -52,14 +55,14 @@ enum Estado {
 @onready var colision_hitbox_ataque: CollisionShape2D = $HitboxAtaque/CollisionShape2D
 
 @export_group("Combate")
-@export var postura_maxima := 100.0
-@export var vida_maxima := 100.0
 @export var dano_ligero := 10.0
 @export var duracion_ventana_parry := 0.18
 @export var postura_por_bloqueo_ligero := 15.0
 @export var postura_por_parry_ligero := 25.0
 ## Velocidad horizontal con la que se empuja al jugador al recibir un golpe.
 @export var empuje_golpe := 140.0
+## Segundos que pasan tras acabar la animación de muerte antes de reaparecer.
+@export var tiempo_reaparicion := 1.5
 
 @export_subgroup("Combo ligero")
 @export var duracion_preparacion_ligero := 0.25
@@ -78,9 +81,6 @@ enum EstadoDefensa {
 
 var estado_defensa := EstadoDefensa.SIN_DEFENSA
 var tiempo_parry := 0.0
-
-var postura := postura_maxima
-var vida := vida_maxima
 
 @export_group("Movimientos especiales")
 ## Velocidad horizontal del dash.
@@ -115,25 +115,8 @@ var vida := vida_maxima
 @export var desplazamiento_vfx_dash: float = 16.0
 
 @export_group("Controles")
-## Actívalo en esta instancia para leer el mando indicado abajo.
-@export var usar_mando: bool = false
-## Identificador del mando asignado a esta instancia (visible en los dispositivos conectados).
-@export var indice_mando: int = 0
-
-@export_group("Teclas del teclado")
-## Las teclas se configuran por instancia para permitir varios jugadores con teclado.
-@export var tecla_izquierda: Key = KEY_A
-@export var tecla_izquierda_secundaria: Key = KEY_LEFT
-@export var tecla_derecha: Key = KEY_D
-@export var tecla_derecha_secundaria: Key = KEY_RIGHT
-@export var tecla_arriba: Key = KEY_W
-@export var tecla_arriba_secundaria: Key = KEY_UP
-@export var tecla_abajo: Key = KEY_S
-@export var tecla_abajo_secundaria: Key = KEY_DOWN
-@export var tecla_saltar: Key = KEY_SPACE
-@export var tecla_dash: Key = KEY_X
-@export var tecla_ataque_ligero: Key = KEY_J
-@export var tecla_defensa: Key = KEY_L
+## Número de jugador (1-4). Sus acciones son "j1_saltar", "j2_saltar"...
+@export_range(1, 4) var numero_jugador: int = 1
 
 # Referencias a los nodos usados por el controlador.
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -219,22 +202,12 @@ func _ready() -> void:
 ## Actualiza timers, atiende primero los estados exclusivos y después mueve suelo/aire.
 func _physics_process(delta: float) -> void:
 	_actualizar_entradas()
-	# Si el personaje cae por debajo del nivel, restablece la posición inicial.
-	if global_position.y > _posicion_inicial.y + distancia_reaparicion:
-		global_position = _posicion_inicial
-		velocity = Vector2.ZERO
-		_poner_colision_normal()
-		_dash_disponible = true
-		_tiempo_coyote = 0.0
-		_tiempo_dash = 0.0
-		_tiempo_bloqueo_pared = 0.0
-		_tiempo_deslizamiento = 0.0
-		_buffer_salto = 0.0
-		_estaba_en_suelo = false
-		_cambiar_estado(Estado.QUIETO)
+	
+	if _estado != Estado.MUERTO and global_position.y > _posicion_inicial.y + distancia_reaparicion:
+		_reaparecer(false)
 		return
 	
-	if _estado == Estado.GOLPEADO:
+	if _estado in [Estado.GOLPEADO, Estado.MUERTO]:
 		velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
 		if not is_on_floor():
 			velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
@@ -732,42 +705,27 @@ func _hay_espacio_para_subir(pared_x: float, altura: float, normal_pared: Vector
 #### COMBATE                                  ####
 ##################################################
 func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
+	if _estado == Estado.MUERTO:
+		return
 	match estado_defensa:
 		EstadoDefensa.PARRY:
 			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
 			atacante.recibir_parry(self, postura_por_parry_ligero)
 
 		EstadoDefensa.BLOQUEO:
-			postura -= postura_por_bloqueo_ligero
-			print(get_parent().name, " bloquea. Postura: ", postura)
-
-			if postura <= 0.0:
+			if estadisticas.recibir_dano_postura(postura_por_bloqueo_ligero):
 				print(get_parent().name, " ha roto su postura")
-				postura = postura_maxima
 
 		EstadoDefensa.SIN_DEFENSA:
-			vida -= dano_ligero
-			print(get_parent().name, " recibe daño. Vida: ", vida)
-
-			if vida <= 0.0:
-				print(get_parent().name, " ha sido derrotado")
-				vida = vida_maxima
-			else:
+			if not estadisticas.recibir_dano(dano_ligero):
 				_entrar_golpeado(atacante)
 
-func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
-	postura -= dano_postura
-	print(
-		get_parent().name,
-		" recibe parry de ",
-		defensor.get_parent().name,
-		". Postura: ",
-		postura
-	)
 
-	if postura <= 0.0:
+func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
+	if _estado == Estado.MUERTO:
+		return
+	if estadisticas.recibir_dano_postura(dano_postura):
 		print(get_parent().name, " ha roto su postura")
-		postura = postura_maxima
 
 
 ## Inicia el combo o guarda la pulsación si ya se está atacando.
@@ -820,6 +778,25 @@ func _entrar_golpeado(atacante: CharacterBody2D) -> void:
 	var en_suelo := is_on_floor() and not trepando
 	sprite.play("hit" if en_suelo else "air_hit")
 
+##################################################
+#### MUERTE Y REAPARICIÓN                     ####
+##################################################
+## Vuelve al punto inicial. Si viene de morir, también restaura vida y postura.
+func _reaparecer(restaurar_estadisticas: bool) -> void:
+	global_position = _posicion_inicial
+	velocity = Vector2.ZERO
+	_poner_colision_normal()
+	_dash_disponible = true
+	_tiempo_coyote = 0.0
+	_tiempo_dash = 0.0
+	_tiempo_bloqueo_pared = 0.0
+	_tiempo_deslizamiento = 0.0
+	_buffer_salto = 0.0
+	_estaba_en_suelo = false
+	if restaurar_estadisticas:
+		estadisticas.restaurar()
+	hurtbox.set_deferred("monitorable", true)
+	_cambiar_estado(Estado.QUIETO)
 
 ##################################################
 #### SUBIDA DE CORNISAS                       ####
@@ -1053,6 +1030,9 @@ func _al_terminar_animacion() -> void:
 				_estado_en_suelo()
 			else:
 				_cambiar_estado(Estado.CAIDA)
+		Estado.MUERTO:
+			await get_tree().create_timer(tiempo_reaparicion).timeout
+			_reaparecer(true)
 
 
 ## Cambia el estado una sola vez y asocia ese estado con su animación.
@@ -1115,6 +1095,8 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_iniciar_vfx_pared()
 		Estado.TREPANDO_CORNISA:
 			_reproducir("ledgegrab_climb", velocidad_trepada_cornisa)
+		Estado.MUERTO:
+			_reproducir("death")
 
 
 ##################################################
@@ -1201,57 +1183,24 @@ func _accion_just_soltada(accion: String) -> bool:
 	return not _accion_pulsada(accion) and bool(_entrada_anterior.get(accion, false))
 
 
+func _nombre_accion(accion: String) -> String:
+	return "j" + str(numero_jugador) + "_" + accion
+
+
 func _leer_accion(accion: String) -> bool:
-	if not usar_mando:
-		match accion:
-			"mover_izquierda": return _tecla_pulsada(tecla_izquierda, tecla_izquierda_secundaria)
-			"mover_derecha": return _tecla_pulsada(tecla_derecha, tecla_derecha_secundaria)
-			"mover_arriba": return _tecla_pulsada(tecla_arriba, tecla_arriba_secundaria)
-			"mover_abajo": return _tecla_pulsada(tecla_abajo, tecla_abajo_secundaria)
-			"saltar": return _tecla_pulsada(tecla_saltar)
-			"dash": return _tecla_pulsada(tecla_dash)
-			"ataque_ligero": return _tecla_pulsada(tecla_ataque_ligero)
-			"defensa": return _tecla_pulsada(tecla_defensa)
-		return false
-	var mandos_conectados := Input.get_connected_joypads()
-	if not mandos_conectados.has(indice_mando):
-		return false
-	match accion:
-		"mover_izquierda": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) < -0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_LEFT)
-		"mover_derecha": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X) > 0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_RIGHT)
-		"mover_arriba": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_Y) < -0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_UP)
-		"mover_abajo": return Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_Y) > 0.2 or Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_DPAD_DOWN)
-		"saltar": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_A)
-		"dash": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_B)
-		"ataque_ligero": return Input.is_joy_button_pressed(indice_mando, JOY_BUTTON_X)
-		"defensa": return Input.is_joy_button_pressed(indice_mando, 9)
-	return false
-
-
-func _tecla_pulsada(tecla_principal: Key, tecla_secundaria: Key = KEY_NONE) -> bool:
-	return Input.is_key_pressed(tecla_principal) or (
-		tecla_secundaria != KEY_NONE and Input.is_key_pressed(tecla_secundaria)
-	)
+	return Input.is_action_pressed(_nombre_accion(accion))
 
 
 func _eje(accion_negativa: String, accion_positiva: String) -> float:
-	if not usar_mando:
-		return float(_accion_pulsada(accion_positiva)) - float(_accion_pulsada(accion_negativa))
-	var mandos_conectados := Input.get_connected_joypads()
-	if not mandos_conectados.has(indice_mando):
-		return 0.0
-	var valor := Input.get_joy_axis(indice_mando, JOY_AXIS_LEFT_X if accion_negativa == "mover_izquierda" else JOY_AXIS_LEFT_Y)
-	if _accion_pulsada(accion_positiva) and valor < 0.2:
-		valor = 1.0
-	if _accion_pulsada(accion_negativa) and valor > -0.2:
-		valor = -1.0
-	return valor
+	return Input.get_axis(_nombre_accion(accion_negativa), _nombre_accion(accion_positiva))
 
 
 ##################################################
 #### SEÑALES DE COMBATE                       ####
 ##################################################
 func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
+	if _estado == Estado.MUERTO:
+		return
 	if area.get_parent() == self:
 		return
 		
@@ -1297,3 +1246,15 @@ func _avanzar_combo() -> void:
 		return
 	combo_paso += 1
 	_reproducir_paso_combo()
+
+
+func _on_derrotado() -> void:
+	hitbox_ataque.monitoring = false
+	combo_paso = 0
+	ataque_buffereado = false
+	en_recuperacion = false
+	_tiempo_dash = 0.0
+	_buffer_salto = 0.0
+	velocity.x = 0.0
+	hurtbox.set_deferred("monitorable", false)
+	_cambiar_estado(Estado.MUERTO)

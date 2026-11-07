@@ -52,12 +52,14 @@ position = Vector2(-300, -34)
 [node name="Personaje2" parent="." unique_id=1045745586 instance=ExtResource("1_my636")]
 position = Vector2(-151, -38)
 
-[editable path="Personaje"]
-[editable path="Personaje2"]
+[node name="CharacterBody2D" parent="Personaje2" index="0" unique_id=704144541]
+numero_jugador = 2
 
-[node name="CharacterBody2D" parent="Personaje2" index="0"]
-usar_mando = true
-indice_mando = 0
+[node name="Personaje3" parent="." unique_id=283126882 instance=ExtResource("1_my636")]
+position = Vector2(-151, -38)
+
+[node name="CharacterBody2D" parent="Personaje3" index="0" unique_id=704144541]
+numero_jugador = 3
 
 [node name="Interfaz" type="CanvasLayer" parent="." unique_id=1019620276]
 layer = 2
@@ -72,3 +74,7 @@ theme_override_font_sizes/font_size = 17
 text = "Jugador 1 (teclado): A/D o ←/→ moverse · Espacio saltar · X dash · S/↓ agacharse
 Jugador 2 (mando 1): stick/cruceta · A saltar · B dash
 Plataformas horizontales: subida automática al borde · Pared vertical: salta antes de resbalar"
+
+[editable path="Personaje"]
+[editable path="Personaje2"]
+[editable path="Personaje3"]

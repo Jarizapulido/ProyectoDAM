@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dag4bhe4t06qc"]
 
 [ext_resource type="SpriteFrames" uid="uid://cahbutkwwo78c" path="res://Scenes/Characters/Player/PlayerAnimations.tres" id="1_frames"]
+[ext_resource type="Script" uid="uid://c1pu857cxjtb0" path="res://Scripts/Shared/Estadisticas.gd" id="2_gqvyu"]
 [ext_resource type="Script" uid="uid://c1axj1e8qpqnu" path="res://Scripts/Characters/Player/Player.gd" id="2_script"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_n6755"]
@@ -23,6 +24,10 @@ script = ExtResource("2_script")
 fraccion_cancelacion = 0.8999999999999999
 velocidad_dash = 500.0
 duracion_dash = 0.2
+
+[node name="Estadisticas" type="Node" parent="CharacterBody2D" unique_id=1684909326]
+script = ExtResource("2_gqvyu")
+metadata/_custom_type_script = "uid://c1pu857cxjtb0"
 
 [node name="Hurtbox" type="Area2D" parent="CharacterBody2D" unique_id=857404039]
 collision_layer = 4
@@ -71,5 +76,6 @@ position = Vector2(31, 4)
 shape = SubResource("RectangleShape2D_n6755")
 debug_color = Color(0.33648044, 0.6221929, 0.022388307, 0.41960785)
 
+[connection signal="derrotado" from="CharacterBody2D/Estadisticas" to="CharacterBody2D" method="_on_derrotado"]
 [connection signal="frame_changed" from="CharacterBody2D/AnimatedSprite2D" to="CharacterBody2D" method="_al_cambiar_frame"]
 [connection signal="area_entered" from="CharacterBody2D/HitboxAtaque" to="CharacterBody2D" method="_on_hitbox_ataque_area_entered"]
