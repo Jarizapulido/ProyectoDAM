@@ -54,6 +54,7 @@ enum Estado {
 @onready var hitbox_ataque: Area2D = $HitboxAtaque
 @onready var colision_hitbox_ataque: CollisionShape2D = $HitboxAtaque/CollisionShape2D
 
+
 @export_group("Combate")
 @export var dano_ligero := 10.0
 @export var duracion_ventana_parry := 0.18
@@ -62,7 +63,7 @@ enum Estado {
 ## Velocidad horizontal con la que se empuja al jugador al recibir un golpe.
 @export var empuje_golpe := 140.0
 ## Segundos que pasan tras acabar la animación de muerte antes de reaparecer.
-@export var tiempo_reaparicion := 1.5
+@export var tiempo_reaparicion := 3
 
 @export_subgroup("Combo ligero")
 @export var duracion_preparacion_ligero := 0.25
@@ -1256,6 +1257,7 @@ func _on_derrotado() -> void:
 	en_recuperacion = false
 	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
-	velocity.x = 0.0
+	velocity = Vector2.ZERO
 	hurtbox.set_deferred("monitorable", false)
+	$CollisionShape2D.set_deferred("disabled", true)
 	_cambiar_estado(Estado.MUERTO)
