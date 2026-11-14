@@ -89,6 +89,13 @@ defensa={
 ]
 }
 
+[layer_names]
+
+2d_render/layer_1="entorno"
+2d_render/layer_2="cuerpo_jugador"
+2d_render/layer_3="daño_jugador"
+2d_render/layer_4="ataque_jugador"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

@@ -206,7 +206,7 @@ func _physics_process(delta: float) -> void:
 	_actualizar_entradas()
 	
 	if _estado != Estado.MUERTO and global_position.y > _posicion_inicial.y + distancia_reaparicion:
-		_reaparecer(false)
+		reaparecer(_posicion_inicial)
 		return
 	
 	if _estado in [Estado.GOLPEADO, Estado.MUERTO]:
@@ -784,20 +784,22 @@ func _entrar_golpeado(atacante: CharacterBody2D) -> void:
 #### MUERTE Y REAPARICIÓN                     ####
 ##################################################
 ## Vuelve al punto inicial. Si viene de morir, también restaura vida y postura.
-func _reaparecer(restaurar_estadisticas: bool) -> void:
-	global_position = _posicion_inicial
+func reaparecer(posicion: Vector2) -> void:
+	global_position = posicion
 	velocity = Vector2.ZERO
-	_poner_colision_normal()
-	_dash_disponible = true
-	_tiempo_coyote = 0.0
-	_tiempo_dash = 0.0
-	_tiempo_bloqueo_pared = 0.0
-	_tiempo_deslizamiento = 0.0
-	_buffer_salto = 0.0
-	_estaba_en_suelo = false
-	if restaurar_estadisticas:
-		estadisticas.restaurar()
-	hurtbox.set_deferred("monitorable", true)
+
+	# Reactivar colisión física con otros jugadores
+	collision_layer = 2
+	collision_mask = 3  # environment + player_body
+
+	# Reactivar daño
+	$Hurtbox.monitoring = true
+	$Hurtbox.monitorable = true
+	$HitboxAtaque.monitoring = false
+	
+	#Restablezco estadisticas
+	estadisticas.restaurar()
+
 	_cambiar_estado(Estado.QUIETO)
 
 ##################################################
@@ -1034,7 +1036,7 @@ func _al_terminar_animacion() -> void:
 				_cambiar_estado(Estado.CAIDA)
 		Estado.MUERTO:
 			await get_tree().create_timer(tiempo_reaparicion).timeout
-			_reaparecer(true)
+			reaparecer(_posicion_inicial)
 
 
 ## Cambia el estado una sola vez y asocia ese estado con su animación.
@@ -1258,6 +1260,14 @@ func _on_derrotado() -> void:
 	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
 	velocity = Vector2.ZERO
-	hurtbox.set_deferred("monitorable", false)
-	$CollisionShape2D.set_deferred("disabled", true)
+
+	# Desactivar daño
+	$Hurtbox.monitoring = false
+	$Hurtbox.monitorable = false
+	$HitboxAtaque.monitoring = false
+
+	# Desactivar colisión física con otros jugadores (se pueden atravesar)
+	collision_layer = 0
+	collision_mask = 1  # solo environment (suelo)
+
 	_cambiar_estado(Estado.MUERTO)
