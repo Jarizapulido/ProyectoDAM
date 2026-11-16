@@ -279,4 +279,3 @@ Si la mayoría de los umbrales se cumplen, se avanza a vertical slice. Si la div
 
 ---
 
-*¿Quieres que lo adapte a un formato concreto (presentación para clase, informe para tutor, versión con datos reales de competidores tras búsqueda actualizada)? Dímelo y lo ajusto.*
