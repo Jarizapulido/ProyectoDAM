@@ -4,269 +4,338 @@
 
 [sub_resource type="RectangleShape2D" id="Rect_salida"]
 size = Vector2(900, 32)
-[sub_resource type="RectangleShape2D" id="Rect_peldano_1"]
-size = Vector2(240, 32)
-[sub_resource type="RectangleShape2D" id="Rect_peldano_2"]
-size = Vector2(220, 32)
-[sub_resource type="RectangleShape2D" id="Rect_terraza"]
-size = Vector2(440, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_techo_bajo"]
 size = Vector2(220, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_peldano_1"]
+size = Vector2(240, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_peldano_2"]
+size = Vector2(220, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_terraza"]
+size = Vector2(440, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_salto_largo"]
 size = Vector2(220, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_pared"]
 size = Vector2(32, 280)
+
 [sub_resource type="RectangleShape2D" id="Rect_cima"]
 size = Vector2(380, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_escalera_baja"]
 size = Vector2(460, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_escalera_alta"]
 size = Vector2(380, 32)
-[sub_resource type="RectangleShape2D" id="Rect_isla_final"]
-size = Vector2(300, 32)
+
 [sub_resource type="RectangleShape2D" id="Rect_area_escalera"]
 size = Vector2(42, 330)
 
+[sub_resource type="RectangleShape2D" id="Rect_isla_final"]
+size = Vector2(300, 32)
+
 [node name="Nivel" type="Node2D" unique_id=476186992]
 
-[node name="Fondo" type="Polygon2D" parent="."]
+[node name="Fondo" type="Polygon2D" parent="." unique_id=1427667666]
 color = Color(0.055, 0.071, 0.105, 1)
 polygon = PackedVector2Array(-900, -560, 3900, -560, 3900, 420, -900, 420)
 
-[node name="Bruma_1" type="Polygon2D" parent="."]
+[node name="Bruma_1" type="Polygon2D" parent="." unique_id=1047588031]
 color = Color(0.11, 0.15, 0.21, 0.32)
 polygon = PackedVector2Array(-800, -210, 3900, -210, 3900, -205, -800, -205)
 
-[node name="Bruma_2" type="Polygon2D" parent="."]
+[node name="Bruma_2" type="Polygon2D" parent="." unique_id=1701427814]
 color = Color(0.11, 0.15, 0.21, 0.22)
 polygon = PackedVector2Array(-800, -365, 3900, -365, 3900, -361, -800, -361)
 
-[node name="ZonaInicio" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="ZonaInicio" type="StaticBody2D" parent="." unique_id=1181182940 groups=["plataformas_horizontales"]]
 position = Vector2(50, 16)
-[node name="Visual" type="Polygon2D" parent="ZonaInicio"]
+
+[node name="Visual" type="Polygon2D" parent="ZonaInicio" unique_id=1736864667]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-450, -16, 450, -16, 450, 16, -450, 16)
-[node name="Borde" type="Line2D" parent="ZonaInicio"]
+
+[node name="Borde" type="Line2D" parent="ZonaInicio" unique_id=282394647]
 points = PackedVector2Array(-450, -16, 450, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="ZonaInicio"]
+
+[node name="Colision" type="CollisionShape2D" parent="ZonaInicio" unique_id=1233846490]
 shape = SubResource("Rect_salida")
 
-[node name="TechoDeslizamiento" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="TechoDeslizamiento" type="StaticBody2D" parent="." unique_id=638747551 groups=["plataformas_horizontales"]]
 position = Vector2(205, -66)
-[node name="Visual" type="Polygon2D" parent="TechoDeslizamiento"]
+
+[node name="Visual" type="Polygon2D" parent="TechoDeslizamiento" unique_id=2069456724]
 color = Color(0.23, 0.19, 0.3, 1)
 polygon = PackedVector2Array(-110, -16, 110, -16, 110, 16, -110, 16)
-[node name="Borde" type="Line2D" parent="TechoDeslizamiento"]
+
+[node name="Borde" type="Line2D" parent="TechoDeslizamiento" unique_id=389066050]
 points = PackedVector2Array(-110, 16, 110, 16)
 width = 4.0
 default_color = Color(0.76, 0.49, 0.82, 1)
-[node name="Colision" type="CollisionShape2D" parent="TechoDeslizamiento"]
+
+[node name="Colision" type="CollisionShape2D" parent="TechoDeslizamiento" unique_id=1787095532]
 shape = SubResource("Rect_techo_bajo")
 
-[node name="PeldañoSalto" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="PeldañoSalto" type="StaticBody2D" parent="." unique_id=342940088 groups=["plataformas_horizontales"]]
 position = Vector2(720, -60)
-[node name="Visual" type="Polygon2D" parent="PeldañoSalto"]
+
+[node name="Visual" type="Polygon2D" parent="PeldañoSalto" unique_id=332245434]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-120, -16, 120, -16, 120, 16, -120, 16)
-[node name="Borde" type="Line2D" parent="PeldañoSalto"]
+
+[node name="Borde" type="Line2D" parent="PeldañoSalto" unique_id=806264242]
 points = PackedVector2Array(-120, -16, 120, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="PeldañoSalto"]
+
+[node name="Colision" type="CollisionShape2D" parent="PeldañoSalto" unique_id=598527695]
 shape = SubResource("Rect_peldano_1")
 
-[node name="PeldañoCornisa" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="PeldañoCornisa" type="StaticBody2D" parent="." unique_id=1145709132 groups=["plataformas_horizontales"]]
 position = Vector2(1100, -126)
-[node name="Visual" type="Polygon2D" parent="PeldañoCornisa"]
+
+[node name="Visual" type="Polygon2D" parent="PeldañoCornisa" unique_id=1751018955]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-110, -16, 110, -16, 110, 16, -110, 16)
-[node name="Borde" type="Line2D" parent="PeldañoCornisa"]
+
+[node name="Borde" type="Line2D" parent="PeldañoCornisa" unique_id=536351538]
 points = PackedVector2Array(-110, -16, 110, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="PeldañoCornisa"]
+
+[node name="Colision" type="CollisionShape2D" parent="PeldañoCornisa" unique_id=446265241]
 shape = SubResource("Rect_peldano_2")
 
-[node name="TerrazaCentral" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="TerrazaCentral" type="StaticBody2D" parent="." unique_id=1617653177 groups=["plataformas_horizontales"]]
 position = Vector2(1530, 16)
-[node name="Visual" type="Polygon2D" parent="TerrazaCentral"]
+
+[node name="Visual" type="Polygon2D" parent="TerrazaCentral" unique_id=1501610007]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-220, -16, 220, -16, 220, 16, -220, 16)
-[node name="Borde" type="Line2D" parent="TerrazaCentral"]
+
+[node name="Borde" type="Line2D" parent="TerrazaCentral" unique_id=2113896595]
 points = PackedVector2Array(-220, -16, 220, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="TerrazaCentral"]
+
+[node name="Colision" type="CollisionShape2D" parent="TerrazaCentral" unique_id=364240366]
 shape = SubResource("Rect_terraza")
 
-[node name="HuecoDeDash" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="HuecoDeDash" type="StaticBody2D" parent="." unique_id=1360374748 groups=["plataformas_horizontales"]]
 position = Vector2(2230, -100)
-[node name="Visual" type="Polygon2D" parent="HuecoDeDash"]
+
+[node name="Visual" type="Polygon2D" parent="HuecoDeDash" unique_id=1495759916]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-110, -16, 110, -16, 110, 16, -110, 16)
-[node name="Borde" type="Line2D" parent="HuecoDeDash"]
+
+[node name="Borde" type="Line2D" parent="HuecoDeDash" unique_id=1558182938]
 points = PackedVector2Array(-110, -16, 110, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="HuecoDeDash"]
+
+[node name="Colision" type="CollisionShape2D" parent="HuecoDeDash" unique_id=938567007]
 shape = SubResource("Rect_salto_largo")
 
-[node name="ParedEscalable" type="StaticBody2D" parent="." groups=["paredes_verticales"]]
+[node name="ParedEscalable" type="StaticBody2D" parent="." unique_id=2027170300 groups=["paredes_verticales"]]
 position = Vector2(1810, -140)
-[node name="Visual" type="Polygon2D" parent="ParedEscalable"]
+
+[node name="Visual" type="Polygon2D" parent="ParedEscalable" unique_id=1458972434]
 color = Color(0.26, 0.22, 0.32, 1)
 polygon = PackedVector2Array(-16, -140, 16, -140, 16, 140, -16, 140)
-[node name="Borde" type="Line2D" parent="ParedEscalable"]
+
+[node name="Borde" type="Line2D" parent="ParedEscalable" unique_id=175665629]
 points = PackedVector2Array(-16, -140, 16, -140)
 width = 5.0
 default_color = Color(0.76, 0.49, 0.82, 1)
-[node name="Colision" type="CollisionShape2D" parent="ParedEscalable"]
+
+[node name="Colision" type="CollisionShape2D" parent="ParedEscalable" unique_id=1353834248]
 shape = SubResource("Rect_pared")
 
-[node name="PlataformaCima" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="PlataformaCima" type="StaticBody2D" parent="." unique_id=1770624907 groups=["plataformas_horizontales"]]
 position = Vector2(2030, -264)
-[node name="Visual" type="Polygon2D" parent="PlataformaCima"]
+
+[node name="Visual" type="Polygon2D" parent="PlataformaCima" unique_id=1339263394]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-190, -16, 190, -16, 190, 16, -190, 16)
-[node name="Borde" type="Line2D" parent="PlataformaCima"]
+
+[node name="Borde" type="Line2D" parent="PlataformaCima" unique_id=121119630]
 points = PackedVector2Array(-190, -16, 190, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="PlataformaCima"]
+
+[node name="Colision" type="CollisionShape2D" parent="PlataformaCima" unique_id=243577180]
 shape = SubResource("Rect_cima")
 
-[node name="BaseEscalera" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="BaseEscalera" type="StaticBody2D" parent="." unique_id=1895667248 groups=["plataformas_horizontales"]]
 position = Vector2(2690, 16)
-[node name="Visual" type="Polygon2D" parent="BaseEscalera"]
+
+[node name="Visual" type="Polygon2D" parent="BaseEscalera" unique_id=903022225]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-230, -16, 230, -16, 230, 16, -230, 16)
-[node name="Borde" type="Line2D" parent="BaseEscalera"]
+
+[node name="Borde" type="Line2D" parent="BaseEscalera" unique_id=341057846]
 points = PackedVector2Array(-230, -16, 230, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="BaseEscalera"]
+
+[node name="Colision" type="CollisionShape2D" parent="BaseEscalera" unique_id=22811943]
 shape = SubResource("Rect_escalera_baja")
 
-[node name="PlataformaEscalera" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="PlataformaEscalera" type="StaticBody2D" parent="." unique_id=373046050 groups=["plataformas_horizontales"]]
 position = Vector2(2700, -230)
-[node name="Visual" type="Polygon2D" parent="PlataformaEscalera"]
+
+[node name="Visual" type="Polygon2D" parent="PlataformaEscalera" unique_id=371127542]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-190, -16, 190, -16, 190, 16, -190, 16)
-[node name="Borde" type="Line2D" parent="PlataformaEscalera"]
+
+[node name="Borde" type="Line2D" parent="PlataformaEscalera" unique_id=986686859]
 points = PackedVector2Array(-190, -16, 190, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="PlataformaEscalera"]
+
+[node name="Colision" type="CollisionShape2D" parent="PlataformaEscalera" unique_id=1203183025]
 shape = SubResource("Rect_escalera_alta")
 
-[node name="Escalera" type="Area2D" parent="." groups=["escaleras"]]
+[node name="Escalera" type="Area2D" parent="." unique_id=1128054874 groups=["escaleras"]]
 position = Vector2(2490, -115)
 collision_layer = 2
 collision_mask = 0
 monitoring = false
-[node name="Zona" type="CollisionShape2D" parent="Escalera"]
+
+[node name="Zona" type="CollisionShape2D" parent="Escalera" unique_id=64584418]
 shape = SubResource("Rect_area_escalera")
-[node name="Visual" type="Node2D" parent="Escalera"]
-[node name="LargueroIzquierdo" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Visual" type="Node2D" parent="Escalera" unique_id=939494135]
+
+[node name="LargueroIzquierdo" type="Line2D" parent="Escalera/Visual" unique_id=224239795]
 points = PackedVector2Array(-14, -165, -14, 165)
 width = 4.0
 default_color = Color(0.76, 0.49, 0.82, 1)
-[node name="LargueroDerecho" type="Line2D" parent="Escalera/Visual"]
+
+[node name="LargueroDerecho" type="Line2D" parent="Escalera/Visual" unique_id=973968775]
 points = PackedVector2Array(14, -165, 14, 165)
 width = 4.0
 default_color = Color(0.76, 0.49, 0.82, 1)
-[node name="Peldaño01" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño01" type="Line2D" parent="Escalera/Visual" unique_id=1358189208]
 points = PackedVector2Array(-14, -145, 14, -145)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño02" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño02" type="Line2D" parent="Escalera/Visual" unique_id=513315633]
 points = PackedVector2Array(-14, -105, 14, -105)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño03" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño03" type="Line2D" parent="Escalera/Visual" unique_id=318909941]
 points = PackedVector2Array(-14, -65, 14, -65)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño04" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño04" type="Line2D" parent="Escalera/Visual" unique_id=146543564]
 points = PackedVector2Array(-14, -25, 14, -25)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño05" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño05" type="Line2D" parent="Escalera/Visual" unique_id=806223761]
 points = PackedVector2Array(-14, 15, 14, 15)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño06" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño06" type="Line2D" parent="Escalera/Visual" unique_id=1373178578]
 points = PackedVector2Array(-14, 55, 14, 55)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño07" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño07" type="Line2D" parent="Escalera/Visual" unique_id=1295005621]
 points = PackedVector2Array(-14, 95, 14, 95)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
-[node name="Peldaño08" type="Line2D" parent="Escalera/Visual"]
+
+[node name="Peldaño08" type="Line2D" parent="Escalera/Visual" unique_id=1380689359]
 points = PackedVector2Array(-14, 135, 14, 135)
 width = 3.0
 default_color = Color(0.78, 0.82, 0.9, 0.9)
 
-[node name="IslaFinal" type="StaticBody2D" parent="." groups=["plataformas_horizontales"]]
+[node name="IslaFinal" type="StaticBody2D" parent="." unique_id=1098357439 groups=["plataformas_horizontales"]]
 position = Vector2(3220, -64)
-[node name="Visual" type="Polygon2D" parent="IslaFinal"]
+
+[node name="Visual" type="Polygon2D" parent="IslaFinal" unique_id=346050710]
 color = Color(0.17, 0.22, 0.29, 1)
 polygon = PackedVector2Array(-150, -16, 150, -16, 150, 16, -150, 16)
-[node name="Borde" type="Line2D" parent="IslaFinal"]
+
+[node name="Borde" type="Line2D" parent="IslaFinal" unique_id=1146961097]
 points = PackedVector2Array(-150, -16, 150, -16)
 width = 5.0
 default_color = Color(0.36, 0.78, 0.74, 1)
-[node name="Colision" type="CollisionShape2D" parent="IslaFinal"]
+
+[node name="Colision" type="CollisionShape2D" parent="IslaFinal" unique_id=295933567]
 shape = SubResource("Rect_isla_final")
 
-[node name="Personaje" parent="." instance=ExtResource("1_personaje")]
+[node name="Personaje" parent="." unique_id=1506089283 instance=ExtResource("1_personaje")]
 position = Vector2(-300, -34)
 
-[node name="RotuloDeslizar" type="Label" parent="."]
-position = Vector2(105, -152)
-size = Vector2(240, 28)
+[node name="RotuloDeslizar" type="Label" parent="." unique_id=479858805]
+offset_left = 105.0
+offset_top = -152.0
+offset_right = 345.0
+offset_bottom = -124.0
 theme_override_colors/font_color = Color(0.91, 0.7, 0.96, 1)
 theme_override_font_sizes/font_size = 18
 text = "01 · DESLIZAMIENTO"
 
-[node name="RotuloSaltos" type="Label" parent="."]
-position = Vector2(610, -132)
-size = Vector2(320, 28)
+[node name="RotuloSaltos" type="Label" parent="." unique_id=2008044555]
+offset_left = 610.0
+offset_top = -132.0
+offset_right = 930.0
+offset_bottom = -104.0
 theme_override_colors/font_color = Color(0.57, 0.91, 0.84, 1)
 theme_override_font_sizes/font_size = 18
 text = "02 · SALTO Y DASH AÉREO"
 
-[node name="RotuloCornisa" type="Label" parent="."]
-position = Vector2(990, -202)
-size = Vector2(430, 28)
+[node name="RotuloCornisa" type="Label" parent="." unique_id=198429316]
+offset_left = 990.0
+offset_top = -202.0
+offset_right = 1420.0
+offset_bottom = -174.0
 theme_override_colors/font_color = Color(0.57, 0.91, 0.84, 1)
 theme_override_font_sizes/font_size = 18
 text = "03 · HORIZONTAL: SUBIDA AUTOMÁTICA"
 
-[node name="RotuloPared" type="Label" parent="."]
-position = Vector2(1690, -342)
-size = Vector2(300, 28)
+[node name="RotuloPared" type="Label" parent="." unique_id=446709621]
+offset_left = 1690.0
+offset_top = -342.0
+offset_right = 1990.0
+offset_bottom = -314.0
 theme_override_colors/font_color = Color(0.91, 0.7, 0.96, 1)
 theme_override_font_sizes/font_size = 18
 text = "04 · PARED VERTICAL: SALTOS"
 
-[node name="RotuloEscalera" type="Label" parent="."]
-position = Vector2(2400, -320)
-size = Vector2(300, 28)
+[node name="RotuloEscalera" type="Label" parent="." unique_id=1130960876]
+offset_left = 2400.0
+offset_top = -320.0
+offset_right = 2700.0
+offset_bottom = -292.0
 theme_override_colors/font_color = Color(0.91, 0.7, 0.96, 1)
 theme_override_font_sizes/font_size = 18
 text = "05 · ESCALERA"
 
-[node name="Interfaz" type="CanvasLayer" parent="."]
+[node name="Interfaz" type="CanvasLayer" parent="." unique_id=417251824]
 layer = 2
-[node name="Ayuda" type="Label" parent="Interfaz"]
+
+[node name="Ayuda" type="Label" parent="Interfaz" unique_id=211981044]
 offset_left = 18.0
 offset_top = 16.0
 offset_right = 1120.0
 offset_bottom = 86.0
 theme_override_colors/font_color = Color(0.91, 0.94, 1, 1)
 theme_override_font_sizes/font_size = 17
-text = "A/D o ←/→ moverse (correr automático) · Espacio saltar · X dash · S/↓ agacharse y deslizarse\nMando: stick/cruceta · A saltar · B dash · Inclinación suave: andar; inclinación alta: correr\nPlataformas horizontales: subida automática al borde · Pared vertical: salta antes de resbalar"
+text = "A/D o ←/→ moverse (correr automático) · Espacio saltar · X dash · S/↓ agacharse y deslizarse
+Mando: stick/cruceta · A saltar · B dash · Inclinación suave: andar; inclinación alta: correr
+Plataformas horizontales: subida automática al borde · Pared vertical: salta antes de resbalar"

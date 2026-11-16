@@ -6,7 +6,7 @@ const MAX_JUGADORES := 4
 const ZONA_MUERTA := 0.25
 const ACCIONES := [
 	"mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo",
-	"saltar", "dash", "ataque_ligero", "defensa"
+	"saltar", "dash", "ataque_ligero","ataque_pesado", "defensa"
 ]
 
 const TECLAS := {
@@ -17,6 +17,7 @@ const TECLAS := {
 	"saltar": [KEY_SPACE],
 	"dash": [KEY_X],
 	"ataque_ligero": [KEY_J],
+	"ataque_pesado": [KEY_K],
 	"defensa": [KEY_L],
 }
 
@@ -28,6 +29,7 @@ const BOTONES_MANDO := {
 	"saltar": JOY_BUTTON_A,
 	"dash": JOY_BUTTON_B,
 	"ataque_ligero": JOY_BUTTON_X,
+	"ataque_pesado": JOY_BUTTON_Y,
 	"defensa": JOY_BUTTON_LEFT_SHOULDER,
 }
 

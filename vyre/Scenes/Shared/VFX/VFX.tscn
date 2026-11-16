@@ -6,7 +6,5 @@
 [node name="VFX" type="AnimatedSprite2D" unique_id=1215435430]
 z_index = 1
 sprite_frames = ExtResource("2_frames")
-animation = &"aterrizaje"
-frame = 5
-frame_progress = 1.0
+animation = &"golpe"
 script = ExtResource("1_script")

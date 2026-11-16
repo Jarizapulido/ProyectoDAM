@@ -20,7 +20,7 @@ enum Estado {
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
 	TREPANDO_CORNISA,
 	# Combate
-		ATACANDO, GOLPEADO, MUERTO
+	ATACANDO, CARGANDO_PESADO, ATACANDO_PESADO, GOLPEADO, MUERTO
 }
 
 ## Valores editables desde el Inspector para ajustar la respuesta del personaje.
@@ -57,11 +57,16 @@ enum Estado {
 
 @export_group("Combate")
 @export var dano_ligero := 10.0
+@export var dano_pesado := 20.0
 @export var duracion_ventana_parry := 0.18
 @export var postura_por_bloqueo_ligero := 15.0
 @export var postura_por_parry_ligero := 25.0
+@export var postura_por_bloqueo_pesado := 30.0
+@export var postura_por_parry_pesado := 45.0
 ## Velocidad horizontal con la que se empuja al jugador al recibir un golpe.
 @export var empuje_golpe := 140.0
+## Empuje al recibir un golpe pesado.
+@export var empuje_golpe_pesado := 200.0
 ## Segundos que pasan tras acabar la animación de muerte antes de reaparecer.
 @export var tiempo_reaparicion := 3
 
@@ -72,6 +77,12 @@ enum Estado {
 @export_range(1, 4) var pasos_combo_ligero: int = 4
 ## Punto de la animación (0-1) desde el que se permite encadenar.
 @export_range(0.3, 0.95, 0.05) var fraccion_cancelacion := 0.6
+
+@export_subgroup("Ataque pesado")
+## Tiempo extra (después de completar la animación de carga) para alcanzar el daño máximo.
+@export_range(0.0, 3.0, 0.1) var tiempo_carga_extra_maximo := 1.0
+## Multiplicador de daño al llegar a la carga máxima (1.5 = 50% más de daño).
+@export_range(1.0, 3.0, 0.1) var multiplicador_carga_maxima := 1.5
 
 
 enum EstadoDefensa {
@@ -174,6 +185,14 @@ var objetivos_golpeados: Array[Area2D] = []
 var combo_paso := 0
 var ataque_buffereado := false
 var en_recuperacion := false
+# Estado interno: ataque pesado.
+var cargando_pesado := false
+var carga_completa := false
+var tiempo_carga_extra := 0.0
+var nivel_carga := 0.0
+var ataque_actual_pesado := false
+# Referencia al VFX de carga activo.
+var _vfx_carga = null
 
 ## Frames (0-indexados) en los que cada golpe está activo.
 var frame_inicio_impacto := [5, 3, 3, 3]
@@ -224,6 +243,19 @@ func _physics_process(delta: float) -> void:
 	# La preparación da tiempo al rival para reaccionar antes de que exista impacto.
 	if _accion_just_pulsada("ataque_ligero"):
 		_iniciar_o_encadenar_ataque()
+	
+	if _accion_just_pulsada("ataque_pesado") and _estado != Estado.ATACANDO and _estado != Estado.CARGANDO_PESADO and _estado != Estado.ATACANDO_PESADO and is_on_floor():
+		_iniciar_carga_pesado()
+	if _accion_just_soltada("ataque_pesado") and cargando_pesado:
+		if carga_completa:
+			# La animación ya terminó: soltar = atacar.
+			_soltar_carga_pesado()
+		else:
+			# Se soltó antes del final: se cancela.
+			_cancelar_carga_pesado()
+	if cargando_pesado and carga_completa and tiempo_carga_extra >= tiempo_carga_extra_maximo:
+		# Se alcanzó el daño máximo: se lanza automáticamente.
+		_soltar_carga_pesado()
 	
 	if _accion_just_pulsada("defensa"):
 		estado_defensa = EstadoDefensa.PARRY
@@ -283,6 +315,13 @@ func _physics_process(delta: float) -> void:
 		_procesar_deslizamiento_pared(delta)
 		move_and_slide()
 		_resolver_pared_especial()
+		return
+	if _estado == Estado.CARGANDO_PESADO:
+		_procesar_carga_pesado(delta)
+		move_and_slide()
+		return
+	if _estado == Estado.ATACANDO_PESADO:
+		move_and_slide()
 		return
 	if _estado in [Estado.DASH_INICIO, Estado.DASH]:
 		_procesar_dash(delta)
@@ -715,12 +754,35 @@ func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
 			atacante.recibir_parry(self, postura_por_parry_ligero)
 
 		EstadoDefensa.BLOQUEO:
+			_reproducir_vfx_golpe()   # ← VFX al bloquear
 			if estadisticas.recibir_dano_postura(postura_por_bloqueo_ligero):
 				print(get_parent().name, " ha roto su postura")
 
 		EstadoDefensa.SIN_DEFENSA:
+			_reproducir_vfx_golpe()   # ← VFX al recibir el golpe
 			if not estadisticas.recibir_dano(dano_ligero):
 				_entrar_golpeado(atacante)
+
+func recibir_golpe_pesado(atacante: CharacterBody2D, nivel_carga: float) -> void:
+	if _estado == Estado.MUERTO:
+		return
+	# El daño y la postura escalan con la carga (0.0 = base, 1.0 = máximo).
+	var daño := dano_pesado * lerpf(1.0, multiplicador_carga_maxima, nivel_carga)
+	var daño_postura := postura_por_bloqueo_pesado * lerpf(1.0, multiplicador_carga_maxima, nivel_carga)
+	match estado_defensa:
+		EstadoDefensa.PARRY:
+			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
+			atacante.recibir_parry(self, postura_por_parry_pesado)
+
+		EstadoDefensa.BLOQUEO:
+			_reproducir_vfx_golpe()   # ← VFX al bloquear
+			if estadisticas.recibir_dano_postura(daño_postura):
+				print(get_parent().name, " ha roto su postura")
+
+		EstadoDefensa.SIN_DEFENSA:
+			_reproducir_vfx_golpe()   # ← VFX al recibir el golpe
+			if not estadisticas.recibir_dano(daño):
+				_entrar_golpeado(atacante, empuje_golpe_pesado)
 
 
 func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
@@ -754,12 +816,68 @@ func _reproducir_paso_combo() -> void:
 	objetivos_golpeados.clear()
 	sprite.play("attack%d" % combo_paso)
 	print(get_parent().name, " ataque ligero ", combo_paso)
+
+## Empieza a cargar el ataque pesado. Reproduce la animación de carga y un VFX.
+## Empieza la carga. Fase 1: la animación de carga se reproduce completa.
+func _iniciar_carga_pesado() -> void:
+	cargando_pesado = true
+	carga_completa = false
+	tiempo_carga_extra = 0.0
+	nivel_carga = 0.0
+	ataque_actual_pesado = true
+	_cambiar_estado(Estado.CARGANDO_PESADO)
+	_vfx_carga = _reproducir_vfx("carga", true)
+
+## Mantiene al personaje quieto y, solo en la fase 2, acumula el daño extra.
+func _procesar_carga_pesado(delta: float) -> void:
+	# Siempre frenamos el movimiento mientras cargamos.
+	velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
+	if not is_on_floor():
+		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
+
+	# Fase 1: no acumulamos nada, la animación sigue su curso.
+	if not carga_completa:
+		return
+
+	# Fase 2: el tiempo extra sube el daño hasta el máximo.
+	tiempo_carga_extra = minf(tiempo_carga_extra + delta, tiempo_carga_extra_maximo)
+	var duracion := maxf(tiempo_carga_extra_maximo, 0.001)
+	nivel_carga = clampf(tiempo_carga_extra / duracion, 0.0, 1.0)
+
+## Cancela la carga si se suelta antes de que termine la animación (fase 1).
+func _cancelar_carga_pesado() -> void:
+	cargando_pesado = false
+	carga_completa = false
+	tiempo_carga_extra = 0.0
+	nivel_carga = 0.0
+	ataque_actual_pesado = false
+	_detener_vfx_carga()
+	hitbox_ataque.monitoring = false
+	if is_on_floor():
+		_estado_en_suelo()
+	else:
+		_cambiar_estado(Estado.CAIDA)
+
+### Lanza el golpe pesado con el daño acumulado. Solo se permite en la fase 2.
+func _soltar_carga_pesado() -> void:
+	if not cargando_pesado or not carga_completa:
+		return
+	cargando_pesado = false
+	_detener_vfx_carga()
+	_cambiar_estado(Estado.ATACANDO_PESADO)
+	# El daño se calcula en recibir_golpe_pesado usando nivel_carga.
+
+## Detiene el VFX de carga.
+func _detener_vfx_carga() -> void:
+	if is_instance_valid(_vfx_carga):
+		_vfx_carga.queue_free()
+	_vfx_carga = null
 	
 ##################################################
 #### RECIBIR GOLPES                           ####
 ##################################################
 ## Interrumpe lo que esté haciendo, lo empuja lejos del atacante y reproduce la animación de golpe.
-func _entrar_golpeado(atacante: CharacterBody2D) -> void:
+func _entrar_golpeado(atacante: CharacterBody2D, empuje: float = empuje_golpe) -> void:
 	# Si estaba trepando, la subida se cancela: cuenta como golpe en el aire y acaba en caída.
 	var trepando := _estado == Estado.TREPANDO_CORNISA
 
@@ -767,16 +885,21 @@ func _entrar_golpeado(atacante: CharacterBody2D) -> void:
 	combo_paso = 0
 	ataque_buffereado = false
 	en_recuperacion = false
+	cargando_pesado = false
+	carga_completa = false
+	tiempo_carga_extra = 0.0
+	nivel_carga = 0.0
+	ataque_actual_pesado = false
+	_detener_vfx_carga()
 	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
 
 	var direccion_empuje := signf(global_position.x - atacante.global_position.x)
 	if direccion_empuje == 0.0:
 		direccion_empuje = -1.0 if mirando_derecha else 1.0
-	velocity = Vector2(direccion_empuje * empuje_golpe, 0.0)
+	velocity = Vector2(direccion_empuje * empuje, 0.0)
 
 	_cambiar_estado(Estado.GOLPEADO)
-	# Durante la subida la posición se mueve a mano, así que is_on_floor() no es fiable.
 	var en_suelo := is_on_floor() and not trepando
 	sprite.play("hit" if en_suelo else "air_hit")
 
@@ -901,7 +1024,8 @@ func _puede_ponerse_de_pie() -> bool:
 ##################################################
 ## Escoge animaciones de suelo, salto, caída y carrera sin interrumpir estados especiales.
 func _actualizar_animacion(direccion: float) -> void:
-	if _estado == Estado.ATACANDO:
+	
+	if _estado == Estado.ATACANDO or _estado == Estado.CARGANDO_PESADO or _estado == Estado.ATACANDO_PESADO:
 		return
 
 	if _estado == Estado.AGACHADO:
@@ -1029,6 +1153,25 @@ func _al_terminar_animacion() -> void:
 					_estado_en_suelo()
 				else:
 					_cambiar_estado(Estado.CAIDA)
+		Estado.CARGANDO_PESADO:
+			# Solo nos interesa cuando termina la animación de carga.
+			if String(sprite.animation) != "chargeattack_charge":
+				return
+			# Fase 1 completada: ahora se permite atacar.
+			carga_completa = true
+			tiempo_carga_extra = 0.0
+			nivel_carga = 0.0
+			# Si el jugador soltó justo en el último frame, atacamos con daño base.
+			if not _accion_pulsada("ataque_pesado"):
+				_soltar_carga_pesado()
+		Estado.ATACANDO_PESADO:
+			ataque_actual_pesado = false
+			en_recuperacion = false
+			hitbox_ataque.monitoring = false
+			if is_on_floor():
+				_estado_en_suelo()
+			else:
+				_cambiar_estado(Estado.CAIDA)
 		Estado.GOLPEADO:
 			if is_on_floor():
 				_estado_en_suelo()
@@ -1099,6 +1242,10 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_iniciar_vfx_pared()
 		Estado.TREPANDO_CORNISA:
 			_reproducir("ledgegrab_climb", velocidad_trepada_cornisa)
+		Estado.CARGANDO_PESADO:
+			_reproducir("chargeattack_charge")
+		Estado.ATACANDO_PESADO:
+			_reproducir("chargeattack_attack")
 		Estado.MUERTO:
 			_reproducir("death")
 
@@ -1145,6 +1292,10 @@ func _reproducir_vfx(
 		efecto.global_position = global_position + desplazamiento
 	efecto.reproducir(nombre, sprite.flip_h)
 	return efecto
+	
+	## Reproduce el efecto visual de impacto en la posición del personaje golpeado.
+func _reproducir_vfx_golpe() -> void:
+	_reproducir_vfx("golpe")
 
 
 ## Mantiene el efecto de la pared mientras el personaje resbala por ella.
@@ -1171,7 +1322,7 @@ func _detener_vfx_pared() -> void:
 func _actualizar_entradas() -> void:
 	_entrada_anterior = _entrada_actual.duplicate()
 	_entrada_actual.clear()
-	for accion in ["mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo", "saltar", "dash", "ataque_ligero", "defensa"]:
+	for accion in ["mover_izquierda", "mover_derecha", "mover_arriba", "mover_abajo", "saltar", "dash", "ataque_ligero", "ataque_pesado", "defensa"]:
 		_entrada_actual[accion] = _leer_accion(accion)
 
 
@@ -1215,14 +1366,33 @@ func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
 	
 	var rival := area.get_parent() as CharacterBody2D
 	
-	if rival != null and rival.has_method("recibir_golpe_ligero"):
-		rival.recibir_golpe_ligero(self)
+	if rival != null:
+		if ataque_actual_pesado and rival.has_method("recibir_golpe_pesado"):
+			rival.recibir_golpe_pesado(self, nivel_carga)
+		elif rival.has_method("recibir_golpe_ligero"):
+			rival.recibir_golpe_ligero(self)
 
 
 ## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
+## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
 func _al_cambiar_frame() -> void:
-	if _estado != Estado.ATACANDO or en_recuperacion:
+	if _estado != Estado.ATACANDO and _estado != Estado.ATACANDO_PESADO:
 		return
+	if en_recuperacion:
+		return
+	
+	# Ataque pesado: ventana de impacto en sus propios frames.
+	if _estado == Estado.ATACANDO_PESADO:
+		if String(sprite.animation) == "chargeattack_attack":
+			# chargeattack_attack tiene 9 frames; impacto en el frame 1 (0-indexado).
+			if sprite.frame == 1:
+				hitbox_ataque.monitoring = true
+				objetivos_golpeados.clear()
+				print(get_parent().name, " golpe pesado en frame ", sprite.frame)
+			if sprite.frame > 3:
+				hitbox_ataque.monitoring = false
+		return
+
 	if String(sprite.animation) != "attack%d" % combo_paso:
 		return
 
@@ -1257,6 +1427,12 @@ func _on_derrotado() -> void:
 	combo_paso = 0
 	ataque_buffereado = false
 	en_recuperacion = false
+	cargando_pesado = false
+	carga_completa = false
+	tiempo_carga_extra = 0.0
+	nivel_carga = 0.0
+	ataque_actual_pesado = false
+	_detener_vfx_carga()
 	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
 	velocity = Vector2.ZERO
