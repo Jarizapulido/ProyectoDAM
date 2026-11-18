@@ -1,0 +1,401 @@
+% =====================================================================
+% MEMORIA DEL PROYECTO INTERMODULAR - DAM
+% Compilar con XeLaTeX o LuaLaTeX (necesario para la fuente Open Sans).
+% Compilar DOS veces para que el índice automático se genere bien.
+%
+% LEYENDA:  Un asterisco (*) al inicio del título de un apartado indica
+%           que le faltan datos o que está sin redactar.
+%           Los recuadros "PENDIENTE" indican qué hay que completar.
+%           Cuando termines un apartado, quita el asterisco (\pend) del título.
+% =====================================================================
+\documentclass[10pt,a4paper]{article}
+
+% ---------- Idioma y fuentes ----------
+\usepackage{fontspec}
+\usepackage[spanish,es-noshorthands]{babel}
+\setmainfont{Open Sans}          % Si no la tienes instalada: https://fonts.google.com/specimen/Open+Sans
+
+% ---------- Formato exigido por la guía ----------
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.5}                 % Interlineado 1,5
+\usepackage{ragged2e}
+\justifying                      % Párrafos justificados
+\setlength{\parindent}{1.25em}
+\usepackage{microtype}
+
+% ---------- Paquetes auxiliares ----------
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{verde}{HTML}{3A7D1E}
+\definecolor{aviso}{HTML}{B45309}
+
+% ---------- Títulos ----------
+\titleformat{\section}{\Large\bfseries\color{verde}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{verde}}{\thesubsection.}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{verde}}{\thesubsubsection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.6em}
+
+% ---------- Cabecera y pie ----------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\textbf{\textcolor{verde}{Proyecto Intermodular}}\\
+\small\textcolor{verde}{Técnico Superior en Desarrollo de Aplicaciones Multiplataforma}}
+\fancyfoot[C]{\thepage}
+
+% ---------- Marcadores de lo pendiente ----------
+\newcommand{\pend}{*\,}          % Asterisco inicial en el título
+\newcommand{\falta}[1]{%
+  \par\medskip\noindent
+  \fcolorbox{aviso}{aviso!8}{\parbox{0.94\linewidth}{\small\setstretch{1.15}%
+    \textbf{\textcolor{aviso}{PENDIENTE:}} #1}}
+  \par\medskip}
+\newcommand{\espacio}[1]{\vspace{#1}}   % Hueco en blanco para rellenar
+
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+
+% =====================================================================
+\begin{document}
+
+% ---------------------------------------------------------------------
+% PORTADA
+% ---------------------------------------------------------------------
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \vspace*{1cm}
+  % Sustituir por: \includegraphics[width=6cm]{logo_atlantida.png}
+  \fbox{\parbox{6cm}{\centering\vspace{1cm}\textbf{\pend Logotipo de Atlántida}\vspace{1cm}}}
+
+  \vspace{3cm}
+  {\Huge\bfseries\color{verde} \pend Nombre del proyecto\par}
+  \vspace{0.6cm}
+  {\large Party game competitivo 2D con plataformeo, esquiva y \textit{parry}\par}
+
+  \vspace{3cm}
+  {\large \textbf{\pend Alumnos:}\\[0.4em]
+  \pend Nombre y apellidos del alumno 1\\
+  \pend Nombre y apellidos del alumno 2\\
+  \pend Nombre y apellidos del alumno 3\par}
+
+  \vfill
+  {\large \textbf{Módulo:} Proyecto Intermodular\\[0.3em]
+  \textbf{Ciclo:} Técnico Superior en Desarrollo de Aplicaciones Multiplataforma\\[0.3em]
+  \textbf{Curso académico:} 2026--2027\\[0.3em]
+  \textbf{Centro:} Atlántida Formación Profesional\par}
+\end{titlepage}
+
+% ---------------------------------------------------------------------
+% ÍNDICE AUTOMÁTICO (sin numerar página)
+% ---------------------------------------------------------------------
+\pagenumbering{gobble}
+\renewcommand{\contentsname}{Índice}
+\tableofcontents
+\clearpage
+
+% ---------------------------------------------------------------------
+% PÁGINA DE CORTESÍA EN BLANCO
+% ---------------------------------------------------------------------
+\thispagestyle{empty}
+\mbox{}
+\clearpage
+
+% ---------------------------------------------------------------------
+% AGRADECIMIENTOS (opcional: borrar si no se usan)
+% ---------------------------------------------------------------------
+\section*{\pend Agradecimientos}
+\falta{Apartado opcional. Si no se va a incluir, eliminar este bloque.}
+\espacio{3cm}
+\clearpage
+
+% Numeración de páginas a partir del primer apartado
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =====================================================================
+% 1. RESUMEN EJECUTIVO
+% =====================================================================
+\section{\pend Resumen ejecutivo}
+
+\falta{Redactar al final, de forma breve y concisa: qué se va a poner en marcha, la viabilidad del proyecto, la oportunidad de negocio y las necesidades que cubre, así como el valor añadido que genera.}
+\espacio{4cm}
+
+% =====================================================================
+% 2. CONTEXTUALIZACIÓN EMPRESARIAL
+% =====================================================================
+\section{Contextualización empresarial}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Denominación}
+
+El proyecto consiste en el desarrollo de un \textit{party game} multijugador en un entorno bidimensional (2D) en el que de dos a cuatro jugadores se enfrentan entre sí. El objetivo de cada jugador es eliminar al resto de participantes y avanzar a lo largo de uno de los dos ejes del escenario (X o Y) hasta alcanzar una meta, lo que determina la victoria de la partida.
+
+El juego incluye secciones de plataformeo para poder llegar a la meta, así como un sistema de combate basado en la esquiva y el \textit{parry}. Además, se plantea el uso de clases de personaje y de objetos aleatorios durante la partida con el fin de aumentar el dinamismo y la diferenciación entre partidas. La propuesta se inspira en los videojuegos \textit{Nidhogg} y \textit{Stick Fight: The Game}, combinando parte de las mecánicas de ambos en un único título.
+
+\falta{Falta el \textbf{nombre del proyecto} (también hay que ponerlo en la portada).}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Justificación de la idea del proyecto}
+
+Se ha elegido esta idea porque el mercado actual de los \textit{party games} funciona muy bien. Por un precio reducido, los jugadores están dispuestos a adquirir juegos cortos, divertidos y que requieren pocos recursos para jugar con amigos. Aunque existe una competencia numerosa, esto no supone un impedimento para el proyecto.
+
+Asimismo, el equipo pretende que el juego pueda disfrutarse principalmente en modo local, con la posibilidad de añadir multijugador en línea en una fase avanzada del desarrollo, y con compatibilidad tanto para teclado como para mando.
+
+\falta{Apoyar la justificación con datos y fuentes (cifras de mercado, ventas de juegos similares, tendencias) y citarlos en formato APA 7. Añadir también la motivación del equipo y el valor formativo del proyecto para el ciclo DAM.}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Estudio de la competencia}
+
+Como referentes directos se han tomado dos títulos: \textit{Nidhogg}, del que se toma la progresión por el escenario hacia una meta con duelos de esgrima, y \textit{Stick Fight: The Game}, del que se toma el combate caótico entre varios jugadores en escenarios con plataformas.
+
+\falta{Falta un análisis real de la competencia, tanto \textbf{directa} como \textbf{indirecta}. Completar la tabla y redactar las conclusiones sobre en qué se diferencia el proyecto.}
+
+\begin{longtable}{@{}p{2.6cm}p{2.6cm}p{2.0cm}p{2.2cm}p{2.3cm}p{2.3cm}@{}}
+\toprule
+\textbf{Juego} & \textbf{Mecánicas principales} & \textbf{Nº jugadores} & \textbf{Modos} & \textbf{Precio} & \textbf{Puntos fuertes / débiles} \\
+\midrule
+\endhead
+\textit{Nidhogg} & & & & & \\[0.8cm]
+\textit{Stick Fight: The Game} & & & & & \\[0.8cm]
+\pend Competidor 3 & & & & & \\[0.8cm]
+\pend Competidor 4 & & & & & \\[0.8cm]
+\pend Competidor 5 & & & & & \\[0.8cm]
+\bottomrule
+\end{longtable}
+
+\subsubsection{\pend Competencia indirecta}
+\falta{Identificar competidores indirectos (otros \textit{party games}, juegos de plataformas o de arena con partidas rápidas, otras formas de ocio en grupo).}
+\espacio{2cm}
+
+\subsubsection{\pend Diferenciación frente a la competencia}
+\falta{Explicar qué ofrece este juego que no sea fácil de encontrar en otros: combinación de progresión por ejes y combate, sistema de \textit{parry} y esquiva, clases y objetos, compatibilidad teclado/mando, etc.}
+\espacio{2cm}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Oportunidad de negocio}
+
+El mercado actual muestra una fuerte demanda de experiencias competitivas, rápidas y con alto potencial de difusión en redes sociales y \textit{streaming}. Dentro del segmento independiente, los juegos de partidas cortas, accesibles y con alta rejugabilidad tienen un buen posicionamiento. Entre las tendencias relevantes se encuentran el crecimiento de los juegos de arena competitiva y \textit{party games}, la popularidad de las partidas rápidas para grupos de amigos y el interés por los ``momentos virales'' que pueden compartirse en forma de clips.
+
+\subsubsection{Público objetivo}
+
+El juego puede atraer a distintos segmentos de jugadores:
+\begin{itemize}[noitemsep]
+  \item Grupos de amigos que buscan partidas rápidas y divertidas.
+  \item Creadores de contenido que buscan momentos visualmente atractivos.
+  \item Usuarios que desean partidas casuales sin una gran inversión de tiempo.
+\end{itemize}
+
+\subsubsection{Plataformas y distribución}
+
+Se contempla el lanzamiento en PC con distribución a través de Steam, con la posibilidad de valorar versiones para consolas en el futuro, y con modalidades de juego local y en línea.
+
+\falta{Falta demostrar la \textbf{viabilidad económica}: precio de venta previsto (comparado con títulos similares), estimación de ventas e ingresos, costes del proyecto y punto de equilibrio. Todos los datos de tendencias de mercado de este apartado deben respaldarse con fuentes citadas (APA 7). Falta también describir la estrategia de marketing y comunidad (\textit{streamers}, demos, lista de deseados).}
+\espacio{2cm}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Obligaciones fiscales}
+
+\falta{Especificar las obligaciones fiscales, laborales y de prevención de riesgos que conlleva el proyecto y sus condiciones de aplicación (forma jurídica: autónomos o sociedad, alta en Hacienda y Seguridad Social, IVA, IRPF, impuesto de sociedades si procede, prevención de riesgos laborales en puestos con pantalla, etc.).}
+\espacio{4cm}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Financiación, ayudas y subvenciones}
+
+\falta{Identificar las necesidades de financiación del proyecto y buscar ayudas o subvenciones aplicables (autonómicas, estatales y europeas para el sector del videojuego y la innovación tecnológica), así como otras vías posibles como \textit{crowdfunding} o editoras.}
+\espacio{4cm}
+
+% =====================================================================
+% 3. DISEÑO DEL PROYECTO
+% =====================================================================
+\section{Diseño del proyecto}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Infraestructura e instalaciones necesarias}
+
+\falta{Describir las instalaciones que requiere el proyecto y las zonas de trabajo (oficina, trabajo remoto, espacio de pruebas con jugadores, etc.).}
+\espacio{3cm}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Recursos materiales y personales}
+
+\subsubsection{\pend Equipamiento físico}
+\falta{Listar el equipamiento físico: ordenadores de desarrollo, mandos para pruebas (de distintos tipos), servidor para el modo online, mobiliario, etc., con su coste.}
+\espacio{2cm}
+
+\subsubsection{\pend Equipamiento lógico}
+
+A partir de lo definido hasta el momento, el equipo utilizará:
+\begin{itemize}[noitemsep]
+  \item \textbf{Godot} como motor principal para todo el desarrollo del juego.
+  \item \textbf{Git} como sistema de control de versiones, para administrar las versiones del proyecto y colaborar en conjunto.
+  \item Un \textbf{servidor externo} para la posterior integración del modo online.
+\end{itemize}
+
+\falta{Completar con el resto del \textit{software}: plataforma de alojamiento del repositorio, herramientas de arte y animación, audio, gestión de tareas, documentación, etc., indicando las licencias y costes de cada una.}
+
+\subsubsection{\pend Recursos personales}
+\falta{Describir los miembros del equipo, su rol (programación, diseño, arte, sonido, pruebas) y la dedicación de cada uno.}
+\espacio{2cm}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Tecnologías y lenguajes a emplear}
+
+La tecnología base del proyecto es el motor \textbf{Godot}, con \textbf{Git} para el control de versiones. Para el modo en línea se necesitará un servidor externo.
+
+\falta{Detallar: lenguaje de programación (GDScript o C\#), tecnología del servidor y protocolo de red para el modo online, sistema de gestión de entradas (teclado y mando), herramientas de arte y sonido, y plataforma de alojamiento del repositorio.}
+\espacio{2cm}
+
+% =====================================================================
+% 4. DESARROLLO DEL PRODUCTO
+% =====================================================================
+\section{Desarrollo del producto}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Fases del proyecto}
+
+\falta{Identificar las grandes fases del desarrollo, desde la idea hasta la puesta en producción, con su contenido, objetivos, alcance y plazos. Secuenciar las tareas de cada fase y determinar los recursos necesarios para cada una. Sugerencia de fases: (1) análisis y diseño, (2) prototipo con movimiento y combate, (3) modo local completo, (4) clases, objetos y mapas, (5) modo online, (6) pruebas y pulido, (7) publicación.}
+
+\begin{longtable}{@{}p{2.2cm}p{4cm}p{3.5cm}p{3cm}p{2.5cm}@{}}
+\toprule
+\textbf{Fase} & \textbf{Contenido y tareas} & \textbf{Objetivos / alcance} & \textbf{Recursos} & \textbf{Plazo} \\
+\midrule
+\endhead
+\pend Fase 1 & & & & \\[0.8cm]
+\pend Fase 2 & & & & \\[0.8cm]
+\pend Fase 3 & & & & \\[0.8cm]
+\pend Fase 4 & & & & \\[0.8cm]
+\bottomrule
+\end{longtable}
+
+\espacio{0.5cm}
+\falta{Añadir un diagrama de Gantt o cronograma (puede ir en Anexos).}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Requisitos funcionales}
+
+\falta{Falta la columna \textbf{Prioridad} (Alta/Media/Baja) en cada requisito, tal y como muestra el ejemplo de la guía.}
+
+\begin{longtable}{@{}p{1.5cm}p{3.1cm}p{6.6cm}p{1.9cm}p{1.7cm}@{}}
+\toprule
+\textbf{Número} & \textbf{Requerimiento} & \textbf{Descripción} & \textbf{Actores} & \textbf{Prioridad} \\
+\midrule
+\endhead
+\multicolumn{5}{@{}l}{\textbf{\textcolor{verde}{Configuración y multijugador}}} \\
+RF-001 & Selección de dispositivo de entrada & El sistema debe permitir a cada participante configurar y asignar su dispositivo de entrada (teclado o mando) antes o al inicio de la partida. & Jugador & \pend \\
+RF-002 & Configuración de partida local & El sistema debe permitir iniciar y configurar una partida multijugador local admitiendo de 2 a 4 jugadores simultáneos. & Jugador & \pend \\
+RF-003 & Conexión local multijugador & El sistema debe gestionar las entradas y el renderizado simultáneo de múltiples jugadores en una misma pantalla (local). & Jugador & \pend \\
+RF-004 & Conexión en línea mediante servidor & El sistema debe permitir la conexión de jugadores a través de un servidor externo para el modo multijugador online (fase avanzada). & Jugador, Sistema & \pend \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{\textcolor{verde}{Mecánicas de juego y combate}}} \\
+RF-005 & Desplazamiento en entorno 2D & El sistema debe permitir el movimiento fluido del personaje (correr, saltar y escalar) a través de secciones de plataformeo en un entorno bidimensional. & Jugador & \pend \\
+RF-006 & Avance direccional por ejes & El sistema debe registrar y premiar el avance de los jugadores a lo largo de uno de los dos ejes (X o Y) para aproximarse hacia la meta. & Jugador & \pend \\
+RF-007 & Ataque y eliminación de rivales & El sistema debe permitir a los jugadores atacar a sus contrincantes con el objetivo de eliminarlos del mapa temporalmente. & Jugador & \pend \\
+RF-008 & Sistema de esquiva y \textit{parry} & El sistema debe incluir mecánicas defensivas que permitan esquivar ataques o ejecutar un \textit{parry} en el momento preciso para contrarrestar al rival. & Jugador & \pend \\
+RF-009 & Selección de clase & El sistema debe permitir a los jugadores elegir una clase de personaje al inicio de la partida para diferenciar habilidades y estilos de juego. & Jugador & \pend \\
+RF-010 & Uso de objetos dinámicos & El sistema debe permitir la aparición, recogida y utilización de objetos aleatorios durante la partida para dotar de mayor dinamismo a los enfrentamientos. & Jugador & \pend \\
+\midrule
+\multicolumn{5}{@{}l}{\textbf{\textcolor{verde}{Gestión de partida y victoria}}} \\
+RF-011 & Reaparición (\textit{respawn}) & El sistema debe gestionar la reaparición de los jugadores eliminados tras un breve periodo de tiempo en puntos específicos del mapa. & Sistema, Jugador & \pend \\
+RF-012 & Detección de meta y condición de victoria & El sistema debe detectar automáticamente cuando un jugador alcanza la meta final del nivel para declarar la victoria de la partida. & Sistema & \pend \\
+\bottomrule
+\end{longtable}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Requisitos no funcionales}
+
+\falta{Falta la columna \textbf{Prioridad} (Alta/Media/Baja) en cada requisito.}
+
+\begin{longtable}{@{}p{1.5cm}p{3.1cm}p{8.2cm}p{1.9cm}@{}}
+\toprule
+\textbf{Número} & \textbf{Requerimiento} & \textbf{Descripción} & \textbf{Prioridad} \\
+\midrule
+\endhead
+RNF-001 & Rendimiento & El sistema debe ejecutarse de manera fluida y estable, manteniendo un rendimiento óptimo (mínimo de 60 FPS) en el motor Godot. & \pend \\
+RNF-002 & Compatibilidad de periféricos & El sistema debe soportar de forma nativa e integrada múltiples dispositivos de entrada (diferentes tipos de mandos y teclados) sin conflictos de mapeo. & \pend \\
+RNF-003 & Escalabilidad de red & La arquitectura debe estar preparada, mediante un servidor externo, para soportar la futura implementación del modo online con baja latencia. & \pend \\
+RNF-004 & Control de versiones & El desarrollo del código fuente y de los recursos debe administrarse y versionarse mediante Git para facilitar el trabajo colaborativo del equipo. & \pend \\
+RNF-005 & Modularidad & El código en Godot debe estructurarse de forma modular para permitir la fácil adición de nuevas clases, objetos y mapas en futuras actualizaciones. & \pend \\
+\bottomrule
+\end{longtable}
+
+% ---------------------------------------------------------------------
+\subsection{Actores}
+
+\begin{description}[leftmargin=0cm,style=unboxed,font=\bfseries]
+  \item[Jugador:] usuario local o en red que participa activamente en la partida controlando a un personaje, configurando sus controles y ejecutando las acciones de combate y plataformeo.
+  \item[Sistema:] motor del juego (Godot) y servidor \textit{backend} que gestionan las físicas, las reglas de la partida, el control de colisiones, la detección de victoria y la conectividad de red.
+\end{description}
+
+% ---------------------------------------------------------------------
+\subsection{Casos de uso}
+
+\begin{longtable}{@{}p{1cm}p{2.2cm}p{3.2cm}p{6.2cm}p{1.8cm}@{}}
+\toprule
+\textbf{Nº} & \textbf{Actor} & \textbf{Nombre} & \textbf{Descripción} & \textbf{RF} \\
+\midrule
+\endhead
+CU1 & Jugador & Configuración de controles & Permite asignar y configurar periféricos (teclado o mando) para cada participante. & RF-001 \\
+CU2 & Jugador & Configuración de partida local & Permite iniciar y configurar una sesión de juego multijugador local de 2 a 4 jugadores. & RF-002 \\
+CU3 & Jugador, Sistema & Conexión multijugador online & Permite conectarse a través del servidor externo para partidas en red (fase avanzada). & RF-003, RF-004 \\
+CU4 & Jugador & Movimiento y plataformas & Permite al personaje desplazarse, saltar y superar obstáculos en el entorno 2D. & RF-005 \\
+CU5 & Jugador & Avance hacia la meta & Permite avanzar a lo largo de los ejes X e Y del escenario para alcanzar la meta. & RF-006 \\
+CU6 & Jugador & Combate y defensa & Permite atacar a los oponentes, así como ejecutar movimientos de esquiva y \textit{parry}. & RF-007, RF-008 \\
+CU7 & Jugador & Selección de clase y objetos & Permite elegir clase al comenzar y recoger/utilizar objetos dinámicos durante el combate. & RF-009, RF-010 \\
+CU8 & Sistema, Jugador & Gestión de reaparición & Permite reincorporar a la partida a un jugador tras ser eliminado. & RF-011 \\
+CU9 & Sistema & Verificación de victoria & Detecta la llegada a la meta de un jugador para finalizar la partida y anunciar al ganador. & RF-012 \\
+\bottomrule
+\end{longtable}
+
+\falta{Revisar la numeración de la columna RF: el caso de uso CU3 enlaza RF-003 y RF-004, pero RF-003 (conexión local) no corresponde a una conexión online. Valorar moverlo a CU2.}
+
+% ---------------------------------------------------------------------
+\subsection{\pend Diagrama de clases}
+
+\falta{Incluir el diagrama de clases con únicamente las clases estrictamente relacionadas con el proyecto (por ejemplo: Jugador, Clase, Objeto, Mapa, Partida, GestorEntrada, Servidor). Insertar la imagen con \texttt{\textbackslash includegraphics}.}
+\espacio{5cm}
+
+% =====================================================================
+% 5. PROCEDIMIENTOS Y CONTROLES DE CALIDAD
+% =====================================================================
+\section{\pend Procedimientos y controles de calidad}
+
+\falta{Definir: (1) medidas para asegurar la calidad durante la producción (pruebas unitarias, pruebas de jugabilidad, revisión de código con Git); (2) cómo se medirá la calidad una vez lanzado el juego (reseñas, tasa de retención, informes de errores); (3) indicadores de calidad (por ejemplo, FPS mínimos, tasa de fallos, latencia en el modo online); (4) procedimiento de registro y evaluación de incidencias; (5) gestión de mejoras y actualizaciones.}
+\espacio{5cm}
+
+% =====================================================================
+% 6. DOCUMENTACIÓN
+% =====================================================================
+\section{\pend Documentación}
+
+\falta{Elaborar la documentación necesaria para la ejecución del proyecto: manual de usuario (controles, reglas, modos de juego), manual de administrador / instalación del servidor y tutoriales.}
+\espacio{4cm}
+
+% =====================================================================
+% 7. ANEXOS
+% =====================================================================
+\section{\pend Anexos}
+
+\falta{Incluir todo lo adicional: imágenes y bocetos del juego, glosario (\textit{parry}, \textit{respawn}, \textit{party game}\ldots), cronograma, tablas grandes, resultados de encuestas y pruebas con jugadores.}
+\espacio{4cm}
+
+% =====================================================================
+% 8. REFERENCIAS BIBLIOGRÁFICAS
+% =====================================================================
+\section{\pend Referencias bibliográficas}
+
+\falta{Referenciar en formato APA 7 toda la información consultada (webs, informes, datos de mercado, páginas de Steam de los juegos de la competencia, documentación de Godot, etc.). Formato de libro: Apellido, N. (Año). \textit{Título en cursiva}. Editorial.}
+
+\espacio{3cm}
+
+\end{document}
