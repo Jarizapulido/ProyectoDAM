@@ -20,7 +20,7 @@ enum Estado {
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
 	TREPANDO_CORNISA,
 	# Combate
-	ATACANDO, CARGANDO_PESADO, ATACANDO_PESADO, GOLPEADO, MUERTO
+	ATACANDO, CARGANDO_PESADO, ATACANDO_PESADO, GOLPEADO, MUERTO, DEFENDIENDO
 }
 
 ## Valores editables desde el Inspector para ajustar la respuesta del personaje.
@@ -84,6 +84,15 @@ enum Estado {
 ## Multiplicador de daño al llegar a la carga máxima (1.5 = 50% más de daño).
 @export_range(1.0, 3.0, 0.1) var multiplicador_carga_maxima := 1.5
 
+@export_subgroup("Parry")
+## Frames (0-indexados) de block_start en los que el parry es válido.
+## block_start tiene 3 frames: 0, 1 y 2.
+@export_range(0, 2) var frame_inicio_parry: int = 0
+@export_range(0, 2) var frame_fin_parry: int = 2
+
+## Multiplicador de velocidad para las transiciones block_start y block_end.
+## 2.0 = el doble de rápido. Afecta también a la duración real de la ventana.
+@export_range(1.0, 4.0, 0.1) var velocidad_transicion_defensa := 2.0
 
 enum EstadoDefensa {
 	SIN_DEFENSA,
@@ -257,22 +266,17 @@ func _physics_process(delta: float) -> void:
 		# Se alcanzó el daño máximo: se lanza automáticamente.
 		_soltar_carga_pesado()
 	
-	if _accion_just_pulsada("defensa"):
-		estado_defensa = EstadoDefensa.PARRY
-		tiempo_parry = duracion_ventana_parry
+		# start/end son transiciones; la ventana de parry vive en block_block.
+	if _accion_just_pulsada("defensa") and _puede_defenderse():
+		_iniciar_defensa()
 
-	if estado_defensa == EstadoDefensa.PARRY:
-		tiempo_parry -= delta
+	# Soltar en cualquier momento inicia la transición de bajada.
+	if not _accion_pulsada("defensa") and estado_defensa != EstadoDefensa.SIN_DEFENSA:
+		_terminar_defensa()
 
-	if tiempo_parry <= 0.0:
-		if _accion_pulsada("defensa"):
-			estado_defensa = EstadoDefensa.BLOQUEO
-		else:
-			estado_defensa = EstadoDefensa.SIN_DEFENSA
-
-	elif estado_defensa == EstadoDefensa.BLOQUEO:
-		if not _accion_pulsada("defensa"):
-			estado_defensa = EstadoDefensa.SIN_DEFENSA
+	# Perder el suelo cancela la guardia.
+	if _estado == Estado.DEFENDIENDO and not is_on_floor():
+		_terminar_defensa()
 
 	# El buffer permite que un salto pulsado un poco antes del aterrizaje no se pierda.
 	if _accion_just_pulsada("saltar"):
@@ -748,18 +752,21 @@ func _hay_espacio_para_subir(pared_x: float, altura: float, normal_pared: Vector
 func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
 	if _estado == Estado.MUERTO:
 		return
-	match estado_defensa:
+	match _defensa_activa():
 		EstadoDefensa.PARRY:
 			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
+			estado_defensa = EstadoDefensa.BLOQUEO     # consumimos la ventana
+			sprite.play("block_block")                 # reacción del parry
+			_reproducir_vfx("estocada")
 			atacante.recibir_parry(self, postura_por_parry_ligero)
 
 		EstadoDefensa.BLOQUEO:
-			_reproducir_vfx_golpe()   # ← VFX al bloquear
+			_reproducir_vfx_golpe()
 			if estadisticas.recibir_dano_postura(postura_por_bloqueo_ligero):
 				print(get_parent().name, " ha roto su postura")
 
 		EstadoDefensa.SIN_DEFENSA:
-			_reproducir_vfx_golpe()   # ← VFX al recibir el golpe
+			_reproducir_vfx_golpe()
 			if not estadisticas.recibir_dano(dano_ligero):
 				_entrar_golpeado(atacante)
 
@@ -790,8 +797,56 @@ func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
 		return
 	if estadisticas.recibir_dano_postura(dano_postura):
 		print(get_parent().name, " ha roto su postura")
+		
+## Empieza la transicion de defensa
+func _iniciar_defensa() -> void:
+	_cambiar_estado(Estado.DEFENDIENDO)
+	estado_defensa = EstadoDefensa.PARRY
+	sprite.play("block_start", velocidad_transicion_defensa)
+
+## true solo cuando la animacion de parry esta dentro de la configuracion de la ventana de parry
+## True only while block_start is inside the configured parry frame window.
+func _parry_activo() -> bool:
+	return estado_defensa == EstadoDefensa.PARRY \
+		and String(sprite.animation) == "block_start" \
+		and sprite.frame >= frame_inicio_parry \
+		and sprite.frame <= frame_fin_parry
 
 
+## Effective defense this frame.
+func _defensa_activa() -> EstadoDefensa:
+	if estado_defensa == EstadoDefensa.PARRY and not _parry_activo():
+		return EstadoDefensa.BLOQUEO   # guard partially raised
+	return estado_defensa
+
+## Returns true only when the character can raise its guard right now.
+func _puede_defenderse() -> bool:
+	if not is_on_floor():
+		return false
+	return _estado not in [
+		Estado.MUERTO, Estado.GOLPEADO, Estado.ATACANDO,
+		Estado.CARGANDO_PESADO, Estado.ATACANDO_PESADO,
+		Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN,
+		Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA,
+		Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED
+	]
+
+
+## Starts the guard-down transition. The state exits when block_end finishes.
+func _terminar_defensa() -> void:
+	if estado_defensa == EstadoDefensa.SIN_DEFENSA:
+		return
+	estado_defensa = EstadoDefensa.SIN_DEFENSA
+	_reproducir("block_end", velocidad_transicion_defensa)
+
+## Returns control to the normal state machine after block_end.
+func _salir_defensa() -> void:
+	if _estado != Estado.DEFENDIENDO:
+		return
+	if is_on_floor():
+		_estado_en_suelo()
+	else:
+		_cambiar_estado(Estado.CAIDA)
 ## Inicia el combo o guarda la pulsación si ya se está atacando.
 func _iniciar_o_encadenar_ataque() -> void:
 	# Si ya estamos atacando, guardamos la pulsación para el siguiente golpe.
@@ -901,6 +956,8 @@ func _entrar_golpeado(atacante: CharacterBody2D, empuje: float = empuje_golpe) -
 
 	_cambiar_estado(Estado.GOLPEADO)
 	var en_suelo := is_on_floor() and not trepando
+	# play() does not rewind an animation that is already playing: stop it first.
+	sprite.stop()
 	sprite.play("hit" if en_suelo else "air_hit")
 
 ##################################################
@@ -1173,10 +1230,32 @@ func _al_terminar_animacion() -> void:
 			else:
 				_cambiar_estado(Estado.CAIDA)
 		Estado.GOLPEADO:
+			# Only a hit reaction ending should release the stun state.
+			var animacion_golpe := String(sprite.animation)
+			if animacion_golpe != "hit" and animacion_golpe != "air_hit":
+				return
 			if is_on_floor():
 				_estado_en_suelo()
 			else:
 				_cambiar_estado(Estado.CAIDA)
+		Estado.DEFENDIENDO:
+			# Guard transitions: start -> held pose, or parry reaction -> held pose.
+			var animacion_defensa := String(sprite.animation)
+			if animacion_defensa == "block_start":
+				# No attack arrived during the window: settle into the block.
+				if _accion_pulsada("defensa"):
+					estado_defensa = EstadoDefensa.BLOQUEO
+					_reproducir("block_staticpose")
+				else:
+					_terminar_defensa()
+			elif animacion_defensa == "block_block":
+				# Parry reaction finished: keep the guard if still held.
+				if _accion_pulsada("defensa"):
+					_reproducir("block_staticpose")
+				else:
+					_terminar_defensa()
+			elif animacion_defensa == "block_end":
+				_salir_defensa()
 		Estado.MUERTO:
 			await get_tree().create_timer(tiempo_reaparicion).timeout
 			reaparecer(_posicion_inicial)
@@ -1372,9 +1451,8 @@ func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
 		elif rival.has_method("recibir_golpe_ligero"):
 			rival.recibir_golpe_ligero(self)
 
+## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
 
-## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
-## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
 func _al_cambiar_frame() -> void:
 	if _estado != Estado.ATACANDO and _estado != Estado.ATACANDO_PESADO:
 		return

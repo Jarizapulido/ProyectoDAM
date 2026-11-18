@@ -1,0 +1,80 @@
+[gd_scene format=3 uid="uid://efpp85p27l02"]
+
+[ext_resource type="Script" uid="uid://c1axj1e8qpqnu" path="res://Scripts/Characters/Player/Player.gd" id="1_3eu8e"]
+[ext_resource type="Script" uid="uid://c1pu857cxjtb0" path="res://Scripts/Shared/Estadisticas.gd" id="2_oe7y4"]
+[ext_resource type="SpriteFrames" uid="uid://cahbutkwwo78c" path="res://Scenes/Characters/Player/PlayerAnimations.tres" id="3_42cio"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_n6755"]
+height = 62.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ju3a0"]
+radius = 17.5
+height = 62.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_detector_escalera"]
+size = Vector2(28, 61)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_n6755"]
+size = Vector2(34, 60)
+
+[node name="Personaje" type="Node2D" unique_id=1045745586]
+
+[node name="CharacterBody2D" type="CharacterBody2D" parent="." unique_id=704144541]
+collision_layer = 2
+collision_mask = 3
+script = ExtResource("1_3eu8e")
+fraccion_cancelacion = 0.8999999999999999
+velocidad_dash = 500.0
+duracion_dash = 0.2
+
+[node name="Estadisticas" type="Node" parent="CharacterBody2D" unique_id=1684909326]
+script = ExtResource("2_oe7y4")
+metadata/_custom_type_script = "uid://c1pu857cxjtb0"
+
+[node name="Hurtbox" type="Area2D" parent="CharacterBody2D" unique_id=857404039]
+collision_layer = 4
+collision_mask = 8
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D/Hurtbox" unique_id=2046167235]
+position = Vector2(-1, 3)
+shape = SubResource("CapsuleShape2D_n6755")
+debug_color = Color(0.7235781, 0.3517346, 0.0018095237, 0.41960785)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D" unique_id=1062173849]
+position = Vector2(-1.5, 3)
+shape = SubResource("CapsuleShape2D_ju3a0")
+
+[node name="Camera2D" type="Camera2D" parent="CharacterBody2D" unique_id=1922078508]
+limit_left = -576
+limit_top = -596
+limit_right = 2920
+limit_bottom = 293
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="DetectorEscalera" type="Area2D" parent="CharacterBody2D" unique_id=1757673371]
+collision_layer = 0
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D/DetectorEscalera" unique_id=786570860]
+position = Vector2(2, 3.5)
+shape = SubResource("RectangleShape2D_detector_escalera")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="CharacterBody2D" unique_id=529735503]
+sprite_frames = ExtResource("3_42cio")
+animation = &"attack4"
+
+[node name="HitboxAtaque" type="Area2D" parent="CharacterBody2D" unique_id=1633510096]
+collision_layer = 8
+collision_mask = 4
+monitoring = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D/HitboxAtaque" unique_id=1068618923]
+position = Vector2(31, 4)
+shape = SubResource("RectangleShape2D_n6755")
+debug_color = Color(0.33648044, 0.6221929, 0.022388307, 0.41960785)
+
+[connection signal="derrotado" from="CharacterBody2D/Estadisticas" to="CharacterBody2D" method="_on_derrotado"]
+[connection signal="frame_changed" from="CharacterBody2D/AnimatedSprite2D" to="CharacterBody2D" method="_al_cambiar_frame"]
+[connection signal="area_entered" from="CharacterBody2D/HitboxAtaque" to="CharacterBody2D" method="_on_hitbox_ataque_area_entered"]

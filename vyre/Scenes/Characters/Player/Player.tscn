@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://dag4bhe4t06qc"]
+[gd_scene format=3 uid="uid://vc500805mb1t"]
 
 [ext_resource type="SpriteFrames" uid="uid://cahbutkwwo78c" path="res://Scenes/Characters/Player/PlayerAnimations.tres" id="1_frames"]
 [ext_resource type="Script" uid="uid://c1pu857cxjtb0" path="res://Scripts/Shared/Estadisticas.gd" id="2_gqvyu"]
@@ -63,7 +63,7 @@ shape = SubResource("RectangleShape2D_detector_escalera")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="CharacterBody2D" unique_id=529735503]
 sprite_frames = ExtResource("1_frames")
-animation = &"chargeattack_attack"
+animation = &"attack2"
 
 [node name="HitboxAtaque" type="Area2D" parent="CharacterBody2D" unique_id=1633510096]
 collision_layer = 8
