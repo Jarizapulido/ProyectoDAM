@@ -89,10 +89,11 @@ enum Estado {
 ## block_start tiene 3 frames: 0, 1 y 2.
 @export_range(0, 2) var frame_inicio_parry: int = 0
 @export_range(0, 2) var frame_fin_parry: int = 2
+@export_range(1.0, 5.0, 0.1) var velocidad_destello_parry := 3.0
 
 ## Multiplicador de velocidad para las transiciones block_start y block_end.
 ## 2.0 = el doble de rápido. Afecta también a la duración real de la ventana.
-@export_range(1.0, 4.0, 0.1) var velocidad_transicion_defensa := 2.0
+@export_range(1.0, 4.0, 0.1) var velocidad_transicion_defensa := 1.0
 
 enum EstadoDefensa {
 	SIN_DEFENSA,
@@ -348,7 +349,9 @@ func _physics_process(delta: float) -> void:
 	if _buffer_salto > 0.0 and _estado != Estado.ATACANDO and (is_on_floor() or _tiempo_coyote > 0.0):
 		_iniciar_salto()
 
-	if _estado in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR]:
+	if _estado == Estado.DEFENDIENDO:
+		velocity.x = 0.0
+	elif _estado in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR]:
 		_procesar_deslizamiento(delta)
 	elif _estado == Estado.DESLIZAR_FIN:
 		velocity.x = move_toward(velocity.x, 0.0, frenado * delta)
@@ -754,11 +757,7 @@ func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
 		return
 	match _defensa_activa():
 		EstadoDefensa.PARRY:
-			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
-			estado_defensa = EstadoDefensa.BLOQUEO     # consumimos la ventana
-			sprite.play("block_block")                 # reacción del parry
-			_reproducir_vfx("estocada")
-			atacante.recibir_parry(self, postura_por_parry_ligero)
+			_resolver_parry(atacante, postura_por_parry_ligero)
 
 		EstadoDefensa.BLOQUEO:
 			_reproducir_vfx_golpe()
@@ -778,8 +777,7 @@ func recibir_golpe_pesado(atacante: CharacterBody2D, nivel_carga: float) -> void
 	var daño_postura := postura_por_bloqueo_pesado * lerpf(1.0, multiplicador_carga_maxima, nivel_carga)
 	match estado_defensa:
 		EstadoDefensa.PARRY:
-			print(get_parent().name, " hace parry a ", atacante.get_parent().name)
-			atacante.recibir_parry(self, postura_por_parry_pesado)
+			_resolver_parry(atacante, postura_por_parry_pesado)
 
 		EstadoDefensa.BLOQUEO:
 			_reproducir_vfx_golpe()   # ← VFX al bloquear
@@ -791,6 +789,11 @@ func recibir_golpe_pesado(atacante: CharacterBody2D, nivel_carga: float) -> void
 			if not estadisticas.recibir_dano(daño):
 				_entrar_golpeado(atacante, empuje_golpe_pesado)
 
+func _resolver_parry(atacante: CharacterBody2D, dano_postura: float) -> void:
+	estado_defensa = EstadoDefensa.BLOQUEO
+	sprite.play("block_block", velocidad_destello_parry)
+	_reproducir_vfx("estocada")
+	atacante.recibir_parry(self, dano_postura)
 
 func recibir_parry(defensor: CharacterBody2D, dano_postura: float) -> void:
 	if _estado == Estado.MUERTO:
