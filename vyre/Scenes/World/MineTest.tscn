@@ -1,0 +1,97 @@
+[gd_scene format=4 uid="uid://bh3dxssohcqnv"]
+
+[ext_resource type="PackedScene" uid="uid://dag4bhe4t06qc" path="res://Scenes/Characters/Player/Player.tscn" id="1_xfudo"]
+[ext_resource type="Texture2D" uid="uid://3ft0qrn02cic" path="res://Assets/Environment/Mine/1_Mine_Tileset_1.png" id="2_qu7n2"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xfudo"]
+texture = ExtResource("2_qu7n2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:0/0 = 0
+1:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:0/0 = 0
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+3:0/0 = 0
+4:0/0 = 0
+5:0/0 = 0
+0:1/0 = 0
+0:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:1/0 = 0
+1:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:1/0 = 0
+2:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+3:1/0 = 0
+4:1/0 = 0
+5:1/0 = 0
+0:2/0 = 0
+0:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:2/0 = 0
+2:2/0 = 0
+2:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+3:2/0 = 0
+4:2/0 = 0
+5:2/0 = 0
+0:3/0 = 0
+0:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+1:3/0 = 0
+1:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+2:3/0 = 0
+2:3/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+3:3/0 = 0
+4:3/0 = 0
+5:3/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_bdxbv"]
+tile_size = Vector2i(32, 32)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_xfudo")
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_qu7n2"]
+texture = ExtResource("2_qu7n2")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+4:0/0 = 0
+5:0/0 = 0
+0:1/0 = 0
+1:1/0 = 0
+2:1/0 = 0
+3:1/0 = 0
+3:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+4:1/0 = 0
+5:1/0 = 0
+0:2/0 = 0
+1:2/0 = 0
+2:2/0 = 0
+3:2/0 = 0
+3:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+4:2/0 = 0
+5:2/0 = 0
+0:3/0 = 0
+1:3/0 = 0
+2:3/0 = 0
+3:3/0 = 0
+4:3/0 = 0
+5:3/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_cw5rd"]
+tile_size = Vector2i(32, 32)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_qu7n2")
+
+[node name="Node2D" type="Node2D" unique_id=89844327]
+
+[node name="SueloYPlataformas" type="TileMapLayer" parent="." unique_id=482905187]
+position = Vector2(5, 1)
+tile_map_data = PackedByteArray("AAD8/wAAAAABAAAAAAD9/wAAAAABAAAAAAD+/wAAAAABAAAAAAD//wAAAAABAAAAAAAAAAAAAAABAAAAAAABAAAAAAABAAAAAAACAAAAAAABAAAAAAD6/wAAAAABAAAAAAD5/wAAAAABAAAAAAD4/wAAAAABAAAAAAD3/wAAAAABAAAAAAD2/wAAAAABAAAAAAD1/wAAAAABAAAAAAD0/wAAAAABAAAAAAADAAAAAAABAAAAAAAEAAAAAAABAAAAAAAFAAAAAAABAAAAAAAGAAAAAAABAAAAAAAHAAAAAAABAAAAAADz/wAAAAAAAAAAAAD7/wAAAAABAAAAAAAIAAAAAAABAAAAAAAJAAAAAAABAAAAAAAKAAAAAAABAAAAAAALAAAAAAABAAAAAAAMAAAAAAABAAAAAAANAAAAAAABAAAAAAAOAAAAAAABAAAAAAAPAAAAAAABAAAAAAAQAAAAAAABAAAAAAAXAPr/AAABAAAAAAAYAPr/AAABAAAAAAAZAPr/AAABAAAAAAAaAPr/AAABAAAAAAAbAPr/AAABAAAAAAAWAPr/AAAAAAAAAAAcAPr/AAACAAAAAAAdAPz/AAAAAAMAAAAdAPv/AAAAAAIAAAAdAPr/AAAAAAIAAAAdAPb/AAAAAAIAAAAdAPX/AAAAAAIAAAAdAPT/AAAAAAIAAAAdAPP/AAAAAAIAAAAeAPz/AAABAAMAAAAfAPz/AAABAAMAAAAgAPz/AAABAAMAAAAhAPz/AAABAAMAAAAiAPz/AAABAAMAAAAjAPz/AAABAAMAAAAkAPz/AAABAAMAAAAlAPz/AAABAAMAAAAmAPz/AAABAAMAAAAnAPz/AAABAAMAAAAoAPz/AAABAAMAAAApAPz/AAABAAMAAAAqAPz/AAABAAMAAAArAPz/AAABAAMAAAAsAPz/AAABAAMAAAAtAPz/AAABAAMAAAAuAPz/AAABAAMAAAAvAPz/AAABAAMAAAAwAPz/AAACAAMAAAAwAPv/AAACAAIAAAAwAPr/AAACAAIAAAAwAPn/AAACAAIAAAAwAPj/AAACAAIAAAAwAPf/AAACAAIAAAAwAPb/AAACAAIAAAAwAPX/AAACAAIAAAAwAPT/AAACAAIAAAAwAPP/AAACAAIAAAAwAPL/AAACAAIAAAAwAPH/AAACAAIAAAAwAPD/AAACAAIAAAAwAO//AAACAAIAAAAwAO7/AAACAAEAAAAvAO7/AAABAAEAAAAuAO7/AAABAAEAAAAtAO7/AAABAAEAAAAsAO7/AAABAAEAAAArAO7/AAABAAEAAAAqAO7/AAABAAEAAAApAO7/AAABAAEAAAAoAO7/AAABAAEAAAAnAO7/AAABAAEAAAAmAO7/AAABAAEAAAAlAO7/AAABAAEAAAAkAO7/AAABAAEAAAAjAO7/AAABAAEAAAAiAO7/AAABAAEAAAAhAO7/AAABAAEAAAAgAO7/AAABAAEAAAAfAO7/AAABAAEAAAAeAO7/AAABAAEAAAAdAO7/AAAAAAEAAAAdAO//AAAAAAIAAAAdAPD/AAAAAAIAAAAdAPH/AAAAAAIAAAAdAPL/AAAAAAIAAAA=")
+tile_set = SubResource("TileSet_bdxbv")
+
+[node name="Personaje" parent="." unique_id=1045745586 instance=ExtResource("1_xfudo")]
+position = Vector2(-107, -47)
+
+[node name="ParedesEscalables" type="TileMapLayer" parent="." unique_id=673945377 groups=["paredes_verticales"]]
+tile_map_data = PackedByteArray("AAATAP//AAADAAIAAAATAP7/AAADAAIAAAATAP3/AAADAAIAAAATAPz/AAADAAIAAAATAPv/AAADAAIAAAATAPr/AAADAAIAAAATAPn/AAADAAIAAADu//3/AAADAAEAAADu//7/AAADAAEAAADu////AAADAAEAAADu/wAAAAADAAEAAADu/wEAAAADAAEAAADu/wIAAAADAAEAAAA=")
+tile_set = SubResource("TileSet_cw5rd")
