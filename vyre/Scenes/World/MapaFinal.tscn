@@ -3,6 +3,10 @@
 [ext_resource type="Texture2D" uid="uid://byqkcharkrvse" path="res://Assets/Environment/PixelPlataformerSet1/Background/01 background.png" id="1_ymswx"]
 [ext_resource type="Texture2D" uid="uid://dpdr4rsyxytew" path="res://Assets/Environment/PixelPlataformerSet1/Background/02 background.png" id="2_2lxwr"]
 [ext_resource type="PackedScene" uid="uid://dag4bhe4t06qc" path="res://Scenes/Characters/Player/Player.tscn" id="2_dvw0p"]
+[ext_resource type="Texture2D" uid="uid://meoh6dwigtad" path="res://Assets/Environment/PixelPlataformerSet1/Background/03 background A.png" id="3_2lxwr"]
+[ext_resource type="Texture2D" uid="uid://b42iljbb2vak8" path="res://Assets/Environment/PixelPlataformerSet1/Background/03 background B.png" id="3_7kqef"]
+[ext_resource type="Texture2D" uid="uid://fuglfmwlemb2" path="res://Assets/Environment/PixelPlataformerSet1/Background/04 background.png" id="5_dopfe"]
+[ext_resource type="Texture2D" uid="uid://devn4r4qqu4bp" path="res://Assets/Environment/PixelPlataformerSet1/Background/05 background.png" id="6_eg72v"]
 
 [node name="MapaFinal" type="Node2D" unique_id=353867800]
 
@@ -15,11 +19,43 @@ texture = ExtResource("1_ymswx")
 centered = false
 
 [node name="Fondo02" type="Parallax2D" parent="." unique_id=2146165050]
-scroll_offset = Vector2(0.2, 0.2)
+scroll_scale = Vector2(0.2, 0.2)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo02" unique_id=344207888]
 position = Vector2(-213, -192)
 texture = ExtResource("2_2lxwr")
+centered = false
+
+[node name="Fondo03B" type="Parallax2D" parent="." unique_id=887301723]
+scroll_scale = Vector2(0.3, 0.3)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo03B" unique_id=154429850]
+position = Vector2(-213, -192)
+texture = ExtResource("3_7kqef")
+centered = false
+
+[node name="Fondo03" type="Parallax2D" parent="." unique_id=2124769349]
+scroll_scale = Vector2(0.35, 0.35)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo03" unique_id=663980675]
+position = Vector2(-213, -192)
+texture = ExtResource("3_2lxwr")
+centered = false
+
+[node name="Fondo04" type="Parallax2D" parent="." unique_id=459463004]
+scroll_scale = Vector2(0.5, 0.5)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo04" unique_id=1379328171]
+position = Vector2(-213, -192)
+texture = ExtResource("5_dopfe")
+centered = false
+
+[node name="Fondo05" type="Parallax2D" parent="." unique_id=2073518582]
+scroll_scale = Vector2(0.7, 0.7)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo05" unique_id=1318821171]
+position = Vector2(-213, -192)
+texture = ExtResource("6_eg72v")
 centered = false
 
 [node name="Personaje" parent="." unique_id=1045745586 instance=ExtResource("2_dvw0p")]
