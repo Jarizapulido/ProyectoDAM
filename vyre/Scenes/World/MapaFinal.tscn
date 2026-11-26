@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://d0xb3tkiyqo2a"]
+
+[ext_resource type="Texture2D" uid="uid://byqkcharkrvse" path="res://Assets/Environment/PixelPlataformerSet1/Background/01 background.png" id="1_ymswx"]
+[ext_resource type="Texture2D" uid="uid://dpdr4rsyxytew" path="res://Assets/Environment/PixelPlataformerSet1/Background/02 background.png" id="2_2lxwr"]
+[ext_resource type="PackedScene" uid="uid://dag4bhe4t06qc" path="res://Scenes/Characters/Player/Player.tscn" id="2_dvw0p"]
+
+[node name="MapaFinal" type="Node2D" unique_id=353867800]
+
+[node name="Fondo01" type="Parallax2D" parent="." unique_id=828542002]
+scroll_scale = Vector2(0.1, 0.1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo01" unique_id=356272534]
+position = Vector2(-213, -192)
+texture = ExtResource("1_ymswx")
+centered = false
+
+[node name="Fondo02" type="Parallax2D" parent="." unique_id=2146165050]
+scroll_offset = Vector2(0.2, 0.2)
+
+[node name="Sprite2D" type="Sprite2D" parent="Fondo02" unique_id=344207888]
+position = Vector2(-213, -192)
+texture = ExtResource("2_2lxwr")
+centered = false
+
+[node name="Personaje" parent="." unique_id=1045745586 instance=ExtResource("2_dvw0p")]
+position = Vector2(-107, -47)
