@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://d0xb3tkiyqo2a"]
+[gd_scene format=4 uid="uid://d0xb3tkiyqo2a"]
 
 [ext_resource type="Texture2D" uid="uid://byqkcharkrvse" path="res://Assets/Environment/PixelPlataformerSet1/Background/01 background.png" id="1_ymswx"]
 [ext_resource type="Texture2D" uid="uid://dpdr4rsyxytew" path="res://Assets/Environment/PixelPlataformerSet1/Background/02 background.png" id="2_2lxwr"]
@@ -7,6 +7,144 @@
 [ext_resource type="Texture2D" uid="uid://b42iljbb2vak8" path="res://Assets/Environment/PixelPlataformerSet1/Background/03 background B.png" id="3_7kqef"]
 [ext_resource type="Texture2D" uid="uid://fuglfmwlemb2" path="res://Assets/Environment/PixelPlataformerSet1/Background/04 background.png" id="5_dopfe"]
 [ext_resource type="Texture2D" uid="uid://devn4r4qqu4bp" path="res://Assets/Environment/PixelPlataformerSet1/Background/05 background.png" id="6_eg72v"]
+[ext_resource type="Texture2D" uid="uid://bahmgdryl5ys1" path="res://Assets/Environment/PixelPlataformerSet1/main_lev_build.png" id="7_5klq6"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_eekct"]
+texture = ExtResource("7_5klq6")
+15:45/size_in_atlas = Vector2i(14, 2)
+15:45/0 = 0
+13:42/size_in_atlas = Vector2i(11, 2)
+13:42/0 = 0
+26:42/size_in_atlas = Vector2i(2, 2)
+26:42/0 = 0
+29:42/size_in_atlas = Vector2i(2, 2)
+29:42/0 = 0
+30:45/size_in_atlas = Vector2i(1, 2)
+30:45/0 = 0
+32:45/size_in_atlas = Vector2i(2, 2)
+32:45/0 = 0
+35:44/size_in_atlas = Vector2i(2, 3)
+35:44/0 = 0
+32:36/size_in_atlas = Vector2i(2, 8)
+32:36/0 = 0
+10:45/size_in_atlas = Vector2i(2, 2)
+10:45/0 = 0
+13:45/size_in_atlas = Vector2i(1, 2)
+13:45/0 = 0
+10:36/size_in_atlas = Vector2i(2, 8)
+10:36/0 = 0
+6:39/size_in_atlas = Vector2i(3, 3)
+6:39/0 = 0
+4:43/size_in_atlas = Vector2i(2, 4)
+4:43/0 = 0
+7:44/size_in_atlas = Vector2i(2, 3)
+7:44/0 = 0
+38:43/size_in_atlas = Vector2i(2, 4)
+38:43/0 = 0
+35:39/size_in_atlas = Vector2i(3, 3)
+35:39/0 = 0
+13:37/size_in_atlas = Vector2i(3, 2)
+13:37/0 = 0
+17:37/size_in_atlas = Vector2i(2, 1)
+17:37/0 = 0
+20:37/0 = 0
+22:37/size_in_atlas = Vector2i(3, 2)
+22:37/0 = 0
+3:34/size_in_atlas = Vector2i(2, 2)
+3:34/0 = 0
+3:28/size_in_atlas = Vector2i(6, 4)
+3:28/0 = 0
+10:28/size_in_atlas = Vector2i(4, 4)
+10:28/0 = 0
+15:31/size_in_atlas = Vector2i(11, 2)
+15:31/0 = 0
+15:28/size_in_atlas = Vector2i(10, 2)
+15:28/0 = 0
+11:33/size_in_atlas = Vector2i(1, 2)
+11:33/0 = 0
+13:33/0 = 0
+30:33/0 = 0
+32:33/size_in_atlas = Vector2i(1, 2)
+32:33/0 = 0
+30:28/size_in_atlas = Vector2i(4, 4)
+30:28/0 = 0
+35:28/size_in_atlas = Vector2i(6, 4)
+35:28/0 = 0
+43:28/0 = 0
+45:28/size_in_atlas = Vector2i(2, 1)
+45:28/0 = 0
+48:27/size_in_atlas = Vector2i(2, 2)
+48:27/0 = 0
+51:27/size_in_atlas = Vector2i(2, 2)
+51:27/0 = 0
+54:27/size_in_atlas = Vector2i(2, 2)
+54:27/0 = 0
+57:27/size_in_atlas = Vector2i(2, 2)
+57:27/0 = 0
+60:28/size_in_atlas = Vector2i(2, 1)
+60:28/0 = 0
+63:28/0 = 0
+43:31/size_in_atlas = Vector2i(1, 9)
+43:31/0 = 0
+45:31/size_in_atlas = Vector2i(2, 1)
+45:31/0 = 0
+48:31/size_in_atlas = Vector2i(2, 2)
+48:31/0 = 0
+52:31/size_in_atlas = Vector2i(2, 11)
+52:31/0 = 0
+57:31/size_in_atlas = Vector2i(2, 2)
+57:31/0 = 0
+60:31/size_in_atlas = Vector2i(2, 1)
+60:31/0 = 0
+63:31/size_in_atlas = Vector2i(1, 9)
+63:31/0 = 0
+68:27/0 = 0
+72:27/size_in_atlas = Vector2i(7, 1)
+72:27/0 = 0
+68:29/size_in_atlas = Vector2i(3, 7)
+68:29/0 = 0
+72:37/size_in_atlas = Vector2i(7, 1)
+72:37/0 = 0
+72:29/size_in_atlas = Vector2i(9, 7)
+72:29/0 = 0
+82:29/size_in_atlas = Vector2i(4, 3)
+82:29/0 = 0
+82:33/size_in_atlas = Vector2i(3, 3)
+82:33/0 = 0
+82:37/size_in_atlas = Vector2i(3, 5)
+82:37/0 = 0
+87:34/size_in_atlas = Vector2i(1, 6)
+87:34/0 = 0
+89:35/size_in_atlas = Vector2i(2, 5)
+89:35/0 = 0
+89:41/size_in_atlas = Vector2i(2, 2)
+89:41/0 = 0
+89:32/size_in_atlas = Vector2i(2, 2)
+89:32/0 = 0
+91:29/size_in_atlas = Vector2i(1, 2)
+91:29/0 = 0
+95:29/size_in_atlas = Vector2i(1, 2)
+95:29/0 = 0
+97:29/size_in_atlas = Vector2i(1, 2)
+97:29/0 = 0
+99:29/size_in_atlas = Vector2i(2, 3)
+99:29/0 = 0
+100:33/size_in_atlas = Vector2i(1, 3)
+100:33/0 = 0
+97:33/size_in_atlas = Vector2i(2, 3)
+97:33/0 = 0
+92:37/size_in_atlas = Vector2i(4, 1)
+92:37/0 = 0
+92:39/size_in_atlas = Vector2i(5, 1)
+92:39/0 = 0
+99:38/size_in_atlas = Vector2i(1, 4)
+99:38/0 = 0
+92:41/size_in_atlas = Vector2i(6, 1)
+92:41/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_n6755"]
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_eekct")
 
 [node name="MapaFinal" type="Node2D" unique_id=353867800]
 
@@ -14,49 +152,47 @@
 scroll_scale = Vector2(0.1, 0.1)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo01" unique_id=356272534]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("1_ymswx")
-centered = false
 
 [node name="Fondo02" type="Parallax2D" parent="." unique_id=2146165050]
 scroll_scale = Vector2(0.2, 0.2)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo02" unique_id=344207888]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("2_2lxwr")
-centered = false
 
 [node name="Fondo03B" type="Parallax2D" parent="." unique_id=887301723]
 scroll_scale = Vector2(0.3, 0.3)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo03B" unique_id=154429850]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("3_7kqef")
-centered = false
 
 [node name="Fondo03" type="Parallax2D" parent="." unique_id=2124769349]
 scroll_scale = Vector2(0.35, 0.35)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo03" unique_id=663980675]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("3_2lxwr")
-centered = false
 
 [node name="Fondo04" type="Parallax2D" parent="." unique_id=459463004]
 scroll_scale = Vector2(0.5, 0.5)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo04" unique_id=1379328171]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("5_dopfe")
-centered = false
 
 [node name="Fondo05" type="Parallax2D" parent="." unique_id=2073518582]
 scroll_scale = Vector2(0.7, 0.7)
 
 [node name="Sprite2D" type="Sprite2D" parent="Fondo05" unique_id=1318821171]
-position = Vector2(-213, -192)
+scale = Vector2(3, 3)
 texture = ExtResource("6_eg72v")
-centered = false
+
+[node name="Plataformas" type="TileMapLayer" parent="." unique_id=2045538738]
+tile_map_data = PackedByteArray("AAD4/wAAAAAPAC0AAAAGAAAAAAAPAC0AAAAUAAAAAAAPAC0AAADq/wAAAAAPAC0AAADu//r/AAAtABwAAADw//r/AAAtABwAAADy//r/AAAtABwAAAAHAPr/AAA8ABwAAAAJAPr/AAA8ABwAAAALAPr/AAA8ABwAAAANAPr/AAA8ABwAAAAPAPr/AAA8ABwAAAD0//r/AAAtABwAAAD2//r/AAAtABwAAAA=")
+tile_set = SubResource("TileSet_n6755")
 
 [node name="Personaje" parent="." unique_id=1045745586 instance=ExtResource("2_dvw0p")]
 position = Vector2(-107, -47)
