@@ -16,8 +16,6 @@ texture = ExtResource("7_5klq6")
 15:45/0/physics_layer_0/polygon_0/points = PackedVector2Array(-112, -15, 110, -15, 110, 14, -111, 14)
 13:42/size_in_atlas = Vector2i(11, 2)
 13:42/0 = 0
-6:39/size_in_atlas = Vector2i(3, 3)
-6:39/0 = 0
 35:39/size_in_atlas = Vector2i(3, 3)
 35:39/0 = 0
 15:31/size_in_atlas = Vector2i(11, 2)
@@ -33,18 +31,54 @@ texture = ExtResource("7_5klq6")
 57:31/size_in_atlas = Vector2i(2, 2)
 57:31/0 = 0
 68:27/0 = 0
-4:43/size_in_atlas = Vector2i(2, 2)
-4:43/0 = 0
-7:44/size_in_atlas = Vector2i(2, 1)
-7:44/0 = 0
-35:44/size_in_atlas = Vector2i(2, 1)
-35:44/0 = 0
-38:43/size_in_atlas = Vector2i(2, 2)
-38:43/0 = 0
 51:27/size_in_atlas = Vector2i(2, 2)
 51:27/0 = 0
+51:27/0/physics_layer_0/polygon_0/points = PackedVector2Array(-15.827568, -15.827568, 15.827568, -15.647709, 15.827568, 15.287991, -16.007423, 15.287991)
 54:27/size_in_atlas = Vector2i(2, 2)
 54:27/0 = 0
+4:43/size_in_atlas = Vector2i(2, 4)
+4:43/0 = 0
+6:39/size_in_atlas = Vector2i(3, 3)
+6:39/0 = 0
+10:36/size_in_atlas = Vector2i(2, 8)
+10:36/0 = 0
+3:34/size_in_atlas = Vector2i(2, 2)
+3:34/0 = 0
+3:28/size_in_atlas = Vector2i(6, 4)
+3:28/0 = 0
+10:28/size_in_atlas = Vector2i(4, 4)
+10:28/0 = 0
+11:33/size_in_atlas = Vector2i(1, 2)
+11:33/0 = 0
+13:37/size_in_atlas = Vector2i(3, 2)
+13:37/0 = 0
+17:37/size_in_atlas = Vector2i(2, 1)
+17:37/0 = 0
+20:37/0 = 0
+22:37/size_in_atlas = Vector2i(3, 2)
+22:37/0 = 0
+26:42/size_in_atlas = Vector2i(2, 2)
+26:42/0 = 0
+29:42/size_in_atlas = Vector2i(2, 2)
+29:42/0 = 0
+32:36/size_in_atlas = Vector2i(2, 8)
+32:36/0 = 0
+32:33/size_in_atlas = Vector2i(1, 2)
+32:33/0 = 0
+32:45/size_in_atlas = Vector2i(2, 2)
+32:45/0 = 0
+30:45/size_in_atlas = Vector2i(1, 2)
+30:45/0 = 0
+35:44/size_in_atlas = Vector2i(2, 3)
+35:44/0 = 0
+38:43/size_in_atlas = Vector2i(2, 4)
+38:43/0 = 0
+7:44/size_in_atlas = Vector2i(2, 3)
+7:44/0 = 0
+10:45/size_in_atlas = Vector2i(2, 2)
+10:45/0 = 0
+13:45/size_in_atlas = Vector2i(1, 2)
+13:45/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_n6755"]
 physics_layer_0/collision_layer = 1
@@ -121,7 +155,7 @@ texture = ExtResource("6_eg72v")
 tile_map_data = PackedByteArray("AAD4/wAAAAAPAC0AAAAGAAAAAAAPAC0AAAAUAAAAAAAPAC0AAADq/wAAAAAPAC0AAADu//r/AAAtABwAAADw//r/AAAtABwAAADy//r/AAAtABwAAAAHAPr/AAA8ABwAAAAJAPr/AAA8ABwAAAALAPr/AAA8ABwAAAANAPr/AAA8ABwAAAAPAPr/AAA8ABwAAAD0//r/AAAtABwAAAD2//r/AAAtABwAAAA=")
 tile_set = SubResource("TileSet_n6755")
 
-[node name="PlataformasEscalables" type="TileMapLayer" parent="." unique_id=1048182502]
+[node name="PlataformasEscalables" type="TileMapLayer" parent="." unique_id=1048182502 groups=["plataformas_horizontales"]]
 tile_set = SubResource("TileSet_cw5rd")
 
 [node name="ParedesEscalables" type="TileMapLayer" parent="." unique_id=359863442]
