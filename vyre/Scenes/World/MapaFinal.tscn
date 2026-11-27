@@ -62,14 +62,6 @@ texture = ExtResource("7_5klq6")
 32:45/0 = 0
 10:45/size_in_atlas = Vector2i(2, 2)
 10:45/0 = 0
-60:28/size_in_atlas = Vector2i(2, 1)
-60:28/0 = 0
-60:28/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16.007423, -7.913784, -16.007423, 7.733925, 15.827568, 7.3742085, 15.827568, -7.913784)
-60:28/0/physics_layer_0/polygon_0/one_way = true
-45:28/size_in_atlas = Vector2i(2, 1)
-45:28/0 = 0
-45:28/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16.007423, -7.733925, 15.827568, -7.913784, 15.647713, 7.733925, -15.827568, 7.733925)
-45:28/0/physics_layer_0/polygon_0/one_way = true
 
 [sub_resource type="TileSet" id="TileSet_n6755"]
 physics_layer_0/collision_layer = 1
@@ -77,12 +69,20 @@ sources/0 = SubResource("TileSetAtlasSource_eekct")
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_jarnd"]
 texture = ExtResource("7_5klq6")
-48:27/size_in_atlas = Vector2i(2, 1)
+48:27/size_in_atlas = Vector2i(2, 2)
 48:27/0 = 0
 48:27/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16.007423, -1.0791531, 14.388695, -15.827568, 15.647713, -15.827568, 15.827568, 15.647709, -15.647713, 15.647709)
-57:27/size_in_atlas = Vector2i(2, 1)
+57:27/size_in_atlas = Vector2i(2, 2)
 57:27/0 = 0
 57:27/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16.007423, -16.187286, 15.647713, -1.0791531, 15.467857, 15.46785, -15.827568, 15.287991)
+45:28/size_in_atlas = Vector2i(2, 1)
+45:28/0 = 0
+45:28/0/physics_layer_0/polygon_0/points = PackedVector2Array(-15.827568, -7.913784, 15.827568, -7.913784, 16.007423, 7.5540676, -16.007423, 7.733925)
+45:28/0/physics_layer_0/polygon_0/one_way = true
+60:28/size_in_atlas = Vector2i(2, 1)
+60:28/0 = 0
+60:28/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16.007423, -7.913784, -16.007423, 7.3742085, 15.827568, 7.5540676, 15.647713, -7.913784)
+60:28/0/physics_layer_0/polygon_0/one_way = true
 
 [sub_resource type="TileSet" id="TileSet_cw5rd"]
 physics_layer_0/collision_layer = 1
@@ -190,7 +190,7 @@ tile_map_data = PackedByteArray("AAD4/wAAAAAPAC0AAAAGAAAAAAAPAC0AAAAUAAAAAAAPAC0
 tile_set = SubResource("TileSet_n6755")
 
 [node name="PlataformasEscalables" type="TileMapLayer" parent="." unique_id=1048182502 groups=["plataformas_horizontales"]]
-tile_map_data = PackedByteArray("AADv//n/AAAtABwAAADx//n/AAAtABwAAADz//n/AAAtABwAAAD1//n/AAAtABwAAAD3//n/AAAtABwAAAD5//n/AAAtABwAAAD7//n/AAAtABwAAAD9//n/AAAtABwAAAD///n/AAAtABwAAADs//n/AAAwABsAAAAAAPn/AAA5ABsAAAA=")
+tile_map_data = PackedByteArray("AADt//r/AAAtABwAAADv//r/AAAtABwAAADx//r/AAAtABwAAADz//r/AAAtABwAAAD1//r/AAAtABwAAAD3//r/AAAtABwAAAD5//r/AAAtABwAAAD7//r/AAAtABwAAAD9//r/AAAtABwAAAA=")
 tile_set = SubResource("TileSet_cw5rd")
 
 [node name="ParedesEscalables" type="TileMapLayer" parent="." unique_id=359863442 groups=["paredes_verticales"]]
