@@ -24,8 +24,6 @@ collision_layer = 2
 collision_mask = 3
 script = ExtResource("2_script")
 fraccion_cancelacion = 0.8999999999999999
-velocidad_dash = 500.0
-duracion_dash = 0.2
 
 [node name="Estadisticas" type="Node" parent="CharacterBody2D" unique_id=1684909326]
 script = ExtResource("2_gqvyu")

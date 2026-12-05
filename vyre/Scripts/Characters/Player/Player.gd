@@ -14,8 +14,8 @@ enum Estado {
 	TRANSICION, SALTO, CAIDA, ATERRIZAJE,
 	# Agacharse, deslizarse y volver a ponerse de pie.
 	AGACHAR, AGACHADO, LEVANTAR, DESLIZAR_INICIO, DESLIZAR, DESLIZAR_FIN,
-	# Dash de inicio, ciclo y final.
-	DASH_INICIO, DASH, DASH_FIN,
+	# Esquiva con animación de una sola ejecución.
+	ESQUIVA,
 	# Escaleras, agarre temporal en paredes y subida progresiva de plataformas.
 	ESCALANDO_ESCALERA, SALIR_ESCALERA, AGARRADO_PARED, DESLIZANDO_PARED,
 	TREPANDO_CORNISA,
@@ -105,10 +105,6 @@ var estado_defensa := EstadoDefensa.SIN_DEFENSA
 var tiempo_parry := 0.0
 
 @export_group("Movimientos especiales")
-## Velocidad horizontal del dash.
-@export var velocidad_dash: float = 700.0
-## Duración del dash en segundos.
-@export var duracion_dash: float = 0.32
 ## Velocidad inicial del deslizamiento en el suelo.
 @export var velocidad_deslizamiento: float = 450.0
 ## Cuánto pierde velocidad el personaje mientras se desliza.
@@ -133,8 +129,6 @@ var tiempo_parry := 0.0
 @export_group("Animación")
 ## Orientación de la hoja de sprites original antes de reflejarla.
 @export var mirando_derecha: bool = true
-## Separación del VFX del dash hacia el lado contrario al que se avanza.
-@export var desplazamiento_vfx_dash: float = 16.0
 
 @export_group("Controles")
 ## Número de jugador (1-4). Sus acciones son "j1_saltar", "j2_saltar"...
@@ -164,14 +158,13 @@ const GRUPO_PAREDES_VERTICALES: StringName = &"paredes_verticales"
 var _estado: Estado = Estado.QUIETO # Animación y reglas físicas que se ejecutan ahora.
 var _tiempo_coyote := 0.0 # Tiempo breve para saltar después de salir del borde.
 var _buffer_salto := 0.0 # Salto recordado hasta que pueda ejecutarse.
-var _tiempo_dash := 0.0 # Tiempo restante de dash.
 var _tiempo_bloqueo_pared := 0.0 # Evita pegarse otra vez justo después de impulsarse.
 var _tiempo_agarre_pared := 0.0 # Cuenta atrás hasta empezar a resbalar.
 
 
 # Direcciones y disponibilidad de movimientos que se reinician al aterrizar.
-var _direccion_dash := 1.0 # Dirección fija durante el dash.
-var _dash_disponible := true # Solo hay un dash antes de aterrizar o saltar desde pared.
+var _direccion_esquiva := 1.0 # Dirección fija durante la esquiva.
+var _esquiva_disponible := true # Solo hay una esquiva aérea antes de aterrizar.
 var _tiempo_deslizamiento := 0.0 # Duración actual del slide.
 var _estaba_en_suelo := false # Permite detectar el instante del aterrizaje.
 
@@ -285,11 +278,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_buffer_salto = maxf(_buffer_salto - delta, 0.0)
 
-	# Coyote time y dash se recuperan al estar de nuevo en el suelo.
+	# Coyote time y esquiva se recuperan al estar de nuevo en el suelo.
 	if is_on_floor():
 		_tiempo_coyote = tiempo_coyote
-		if _estado not in [Estado.DASH_INICIO, Estado.DASH]:
-			_dash_disponible = true
+		if _estado != Estado.ESQUIVA:
+			_esquiva_disponible = true
 	else:
 		_tiempo_coyote = maxf(_tiempo_coyote - delta, 0.0)
 
@@ -328,11 +321,9 @@ func _physics_process(delta: float) -> void:
 	if _estado == Estado.ATACANDO_PESADO:
 		move_and_slide()
 		return
-	if _estado in [Estado.DASH_INICIO, Estado.DASH]:
-		_procesar_dash(delta)
+	if _estado == Estado.ESQUIVA:
+		_procesar_esquiva(delta, direccion)
 		move_and_slide()
-		if is_on_wall():
-			_cambiar_estado(Estado.DASH_FIN)
 		return
 
 	# Las zonas del grupo "escaleras" se activan con arriba o abajo.
@@ -340,8 +331,8 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
-	if _accion_just_pulsada("dash") and _dash_disponible and _estado != Estado.ATACANDO and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
-		_iniciar_dash(direccion)
+	if _accion_just_pulsada("dash") and _esquiva_disponible and _estado != Estado.ATACANDO and _estado not in [Estado.AGACHAR, Estado.AGACHADO, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN]:
+		_iniciar_esquiva(direccion)
 		move_and_slide()
 		return
 
@@ -470,7 +461,7 @@ func _saltar_de_pared() -> void:
 	_tiempo_coyote = 0.0
 	velocity = Vector2(normal.x * impulso_salto_pared_x, fuerza_salto)
 	_tiempo_bloqueo_pared = 0.08
-	_dash_disponible = true
+	_esquiva_disponible = true
 	_mirar(normal.x)
 	_reproducir_vfx("salto_pared")
 	_cambiar_estado(Estado.SALTO)
@@ -527,7 +518,7 @@ func _resolver_pared_especial() -> void:
 			if _buscar_cornisa(_normal_pared_actual, contacto_vertical_suelo):
 				_iniciar_subida_cornisa(_normal_pared_actual)
 				return
-		_dash_disponible = true
+		_esquiva_disponible = true
 		_estaba_en_suelo = true
 		_cambiar_estado(Estado.ATERRIZAJE)
 		return
@@ -583,29 +574,28 @@ func _colision_lateral_en_grupo(grupo: StringName) -> KinematicCollision2D:
 
 
 ##################################################
-#### DASH Y ESCALERAS                         ####
+#### ESQUIVA Y ESCALERAS                      ####
 ##################################################
-## Consume el dash y fija una dirección horizontal hasta que termina.
-func _iniciar_dash(direccion: float) -> void:
-	_direccion_dash = signf(direccion) if absf(direccion) > 0.05 else (1.0 if mirando_derecha else -1.0)
-	_dash_disponible = false
+## Rueda hacia la entrada o retrocede si no hay dirección pulsada.
+func _iniciar_esquiva(direccion: float) -> void:
+	var hay_direccion := absf(direccion) > 0.05
+	var mirando_a_derecha := sprite.flip_h != mirando_derecha
+	_direccion_esquiva = signf(direccion) if hay_direccion else (-1.0 if mirando_a_derecha else 1.0)
+	_esquiva_disponible = false
 	_buffer_salto = 0.0
-	_tiempo_dash = duracion_dash
-	velocity = Vector2(_direccion_dash * velocidad_dash, 0.0)
-	# El rastro se coloca detrás del personaje y se refleja según la dirección.
-	var efecto_dash := _reproducir_vfx(
-		"dash", true, Vector2(-_direccion_dash * desplazamiento_vfx_dash, 0.0)
-	) as AnimatedSprite2D
-	efecto_dash.flip_h = _direccion_dash < 0.0
-	_cambiar_estado(Estado.DASH_INICIO)
+	velocity.x = _direccion_esquiva * velocidad_correr * 1.7
+	_cambiar_estado(Estado.ESQUIVA)
+	_reproducir("frontroll" if hay_direccion else "backdash", 1.35)
 
 
-## Mantiene la velocidad del dash e inicia su animación final al agotar el timer.
-func _procesar_dash(delta: float) -> void:
-	_tiempo_dash -= delta
-	velocity = Vector2(_direccion_dash * velocidad_dash, 0.0)
-	if _tiempo_dash <= 0.0:
-		_cambiar_estado(Estado.DASH_FIN)
+## Conserva el impulso y permite dirigir al personaje mientras termina la animación.
+func _procesar_esquiva(delta: float, direccion: float) -> void:
+	if absf(direccion) > 0.05:
+		velocity.x = move_toward(velocity.x, _velocidad_horizontal_objetivo(direccion), aceleracion * delta)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, frenado * 0.5 * delta)
+	if not is_on_floor():
+		velocity.y = minf(velocity.y + gravedad * delta, velocidad_max_caida)
 
 
 ## Devuelve true cuando arriba/abajo ha activado un Area2D del grupo "escaleras".
@@ -681,7 +671,7 @@ func _resolver_contactos() -> void:
 			if _buscar_cornisa(_normal_pared_actual, contacto_vertical_suelo):
 				_iniciar_subida_cornisa(_normal_pared_actual)
 				return
-		_dash_disponible = true
+		_esquiva_disponible = true
 		if not _estaba_en_suelo and _estado not in [Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.TREPANDO_CORNISA, Estado.ATACANDO]:
 			_cambiar_estado(Estado.ATERRIZAJE)
 		elif _estado in [Estado.CAIDA, Estado.SALTO, Estado.TRANSICION, Estado.DESLIZANDO_PARED, Estado.AGARRADO_PARED]:
@@ -693,7 +683,7 @@ func _resolver_contactos() -> void:
 	# Tras un salto de pared se ignora el contacto unos instantes para poder despegar.
 	if not is_on_wall() or _tiempo_bloqueo_pared > 0.0:
 		return
-	if _estado in [Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.ATACANDO]:
+	if _estado in [Estado.ESQUIVA, Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.ATACANDO]:
 		return
 
 	# Las plataformas horizontales suben al personaje automáticamente al alcanzar el borde.
@@ -829,7 +819,7 @@ func _puede_defenderse() -> bool:
 	return _estado not in [
 		Estado.MUERTO, Estado.GOLPEADO, Estado.ATACANDO,
 		Estado.CARGANDO_PESADO, Estado.ATACANDO_PESADO,
-		Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN,
+		Estado.ESQUIVA,
 		Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA,
 		Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED
 	]
@@ -949,7 +939,6 @@ func _entrar_golpeado(atacante: CharacterBody2D, empuje: float = empuje_golpe) -
 	nivel_carga = 0.0
 	ataque_actual_pesado = false
 	_detener_vfx_carga()
-	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
 
 	var direccion_empuje := signf(global_position.x - atacante.global_position.x)
@@ -1039,7 +1028,7 @@ func _duracion_animacion(nombre: String) -> float:
 func _finalizar_subida_cornisa() -> void:
 	global_position = _objetivo_cornisa
 	velocity = Vector2.ZERO
-	_dash_disponible = true
+	_esquiva_disponible = true
 	_estaba_en_suelo = true
 	_cambiar_estado(Estado.QUIETO)
 
@@ -1095,7 +1084,7 @@ func _actualizar_animacion(direccion: float) -> void:
 			_reproducir("crouch_walk" if absf(velocity.x) > 15.0 else "crouch_idle")
 		return
 	if not is_on_floor():
-		if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.TRANSICION]:
+		if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.ESQUIVA, Estado.TRANSICION]:
 			return
 		if velocity.y < 0.0:
 			if _estado != Estado.SALTO:
@@ -1104,7 +1093,7 @@ func _actualizar_animacion(direccion: float) -> void:
 			if _estado != Estado.CAIDA:
 				_cambiar_estado(Estado.CAIDA)
 		return
-	if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.DASH_INICIO, Estado.DASH, Estado.DASH_FIN, Estado.CORRIDA_INICIO, Estado.CORRIDA_FIN, Estado.TRANSICION, Estado.ATERRIZAJE]:
+	if _estado in [Estado.TREPANDO_CORNISA, Estado.ESCALANDO_ESCALERA, Estado.SALIR_ESCALERA, Estado.AGARRADO_PARED, Estado.DESLIZANDO_PARED, Estado.AGACHAR, Estado.LEVANTAR, Estado.DESLIZAR_INICIO, Estado.DESLIZAR, Estado.DESLIZAR_FIN, Estado.ESQUIVA, Estado.CORRIDA_INICIO, Estado.CORRIDA_FIN, Estado.TRANSICION, Estado.ATERRIZAJE]:
 		return
 
 	var moviendo := absf(velocity.x) > 10.0 or absf(direccion) > 0.05
@@ -1183,10 +1172,11 @@ func _al_terminar_animacion() -> void:
 				_estado_en_suelo()
 			else:
 				_cambiar_estado(Estado.AGACHADO)
-		Estado.DASH_INICIO:
-			_cambiar_estado(Estado.DASH)
-		Estado.DASH_FIN:
-			_estado_en_suelo()
+		Estado.ESQUIVA:
+			if is_on_floor():
+				_estado_en_suelo()
+			else:
+				_cambiar_estado(Estado.CAIDA)
 		Estado.SALIR_ESCALERA:
 			_estado_en_suelo()
 		Estado.AGARRADO_PARED:
@@ -1304,12 +1294,8 @@ func _cambiar_estado(nuevo: Estado) -> void:
 			_reproducir("slide_loop")
 		Estado.DESLIZAR_FIN:
 			_reproducir("slide_end")
-		Estado.DASH_INICIO:
-			_reproducir("dash_start")
-		Estado.DASH:
-			_reproducir("dash_loop")
-		Estado.DASH_FIN:
-			_reproducir("dash_end")
+		Estado.ESQUIVA:
+			pass
 		Estado.ESCALANDO_ESCALERA:
 			_reproducir("sideclimb_staticstand")
 		Estado.SALIR_ESCALERA:
@@ -1514,7 +1500,6 @@ func _on_derrotado() -> void:
 	nivel_carga = 0.0
 	ataque_actual_pesado = false
 	_detener_vfx_carga()
-	_tiempo_dash = 0.0
 	_buffer_salto = 0.0
 	velocity = Vector2.ZERO
 
