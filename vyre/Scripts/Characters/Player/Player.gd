@@ -765,7 +765,7 @@ func recibir_golpe_pesado(atacante: CharacterBody2D, nivel_carga: float) -> void
 	# El daño y la postura escalan con la carga (0.0 = base, 1.0 = máximo).
 	var daño := dano_pesado * lerpf(1.0, multiplicador_carga_maxima, nivel_carga)
 	var daño_postura := postura_por_bloqueo_pesado * lerpf(1.0, multiplicador_carga_maxima, nivel_carga)
-	match estado_defensa:
+	match _defensa_activa():
 		EstadoDefensa.PARRY:
 			_resolver_parry(atacante, postura_por_parry_pesado)
 
