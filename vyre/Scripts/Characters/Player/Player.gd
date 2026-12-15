@@ -143,6 +143,39 @@ var tiempo_parry := 0.0
 # Escena genérica de efectos visuales: se instancia y se libera sola al terminar.
 const ESCENA_VFX: PackedScene = preload("res://Scenes/Shared/VFX/VFX.tscn")
 
+# Efectos cortos elegidos para el suelo firme del nivel y los ataques con espada.
+const SONIDOS_PISADAS := [
+	preload("res://Assets/Sonidos/02_footsteps/concrete_48kHz_16bit_0.11s_01_s12.wav"),
+	preload("res://Assets/Sonidos/02_footsteps/concrete_48kHz_16bit_0.11s_02_s12.wav"),
+	preload("res://Assets/Sonidos/02_footsteps/concrete_48kHz_16bit_0.11s_03_s12.wav"),
+	preload("res://Assets/Sonidos/02_footsteps/concrete_48kHz_16bit_0.11s_04_s12.wav"),
+]
+const SONIDOS_ATAQUE_LIGERO := [
+	preload("res://Assets/Sonidos/04_combat_melee/swing_48kHz_16bit_0.14s_05_s35.wav"),
+	preload("res://Assets/Sonidos/04_combat_melee/swing_48kHz_16bit_0.15s_04_s35.wav"),
+	preload("res://Assets/Sonidos/04_combat_melee/swing_48kHz_16bit_0.22s_06_s35.wav"),
+	preload("res://Assets/Sonidos/04_combat_melee/woosh_1_48kHz_16bit_0.21s_01_s29.wav"),
+]
+const SONIDOS_PARRY := [
+	preload("res://Assets/Sonidos/04_combat_melee/sword_clash_48kHz_16bit_0.77s_03_s32.wav"),
+	preload("res://Assets/Sonidos/04_combat_melee/sword_clash_48kHz_16bit_1.19s_02_s32.wav"),
+	preload("res://Assets/Sonidos/04_combat_melee/sword_clash_48kHz_16bit_1.31s_01_s32.wav"),
+]
+const SONIDOS_BLOQUEO_LIGERO := [
+	preload("res://Assets/Sonidos/10_impacts_materials/impact_metal_light_48kHz_16bit_0.24s_03_s12.wav"),
+	preload("res://Assets/Sonidos/10_impacts_materials/impact_metal_light_48kHz_16bit_0.25s_02_s12.wav"),
+	preload("res://Assets/Sonidos/10_impacts_materials/impact_metal_light_48kHz_16bit_0.35s_01_s12.wav"),
+]
+const SONIDOS_GOLPE_CORPORAL := [
+	preload("res://Assets/Sonidos/10_impacts_materials/impact_meat_48kHz_16bit_0.5s_01_s44.wav"),
+	preload("res://Assets/Sonidos/10_impacts_materials/impact_meat_48kHz_16bit_0.5s_02_s44.wav"),
+]
+const SONIDO_ATERRIZAJE: AudioStream = preload("res://Assets/Sonidos/03_movement_cloth_gear/jump_land_48kHz_16bit_0.41s_01_s21.wav")
+const SONIDO_ESQUIVA: AudioStream = preload("res://Assets/Sonidos/04_combat_melee/qubodup_megaswosh2_48kHz_16bit_0.59s_01_s64.wav")
+const SONIDO_CARGA: AudioStream = preload("res://Assets/Sonidos/01_ui_interface/sfx_sounds_powerup1_48kHz_16bit_0.84s_01_s30.wav")
+const SONIDO_ATAQUE_PESADO: AudioStream = preload("res://Assets/Sonidos/04_combat_melee/sword_2_48kHz_16bit_0.34s_01_s29.wav")
+const SONIDO_BLOQUEO_PESADO: AudioStream = preload("res://Assets/Sonidos/10_impacts_materials/impact_metal_48kHz_16bit_0.48s_01_s44.wav")
+
 # La cápsula conserva el mismo borde inferior al cambiar entre altura normal y agachado.
 const ALTURA_COLISION_NORMAL := 62.0
 const ALTURA_COLISION_AGACHADO := 40.0
@@ -182,6 +215,9 @@ var _posicion_inicial := Vector2.ZERO # Punto al que reaparece si cae fuera del 
 var _vfx_pared = null
 var _entrada_anterior: Dictionary = {}
 var _entrada_actual: Dictionary = {}
+var _audio_movimiento: AudioStreamPlayer2D
+var _audio_ataque: AudioStreamPlayer2D
+var _audio_impacto: AudioStreamPlayer2D
 
 # Estado interno: combate y objetivos alcanzados por el ataque actual.
 var objetivos_golpeados: Array[Area2D] = []
@@ -208,6 +244,9 @@ var frame_fin_impacto := [6, 5, 5, 5]
 ##################################################
 ## Conecta la señal de animación, ajusta ciclos exportados como one-shot y guarda el punto inicial.
 func _ready() -> void:
+	_audio_movimiento = _crear_reproductor_audio("AudioMovimiento")
+	_audio_ataque = _crear_reproductor_audio("AudioAtaque")
+	_audio_impacto = _crear_reproductor_audio("AudioImpacto")
 	# La escena comparte por defecto el recurso CapsuleShape2D entre sus instancias.
 	# Cada personaje necesita su propia copia porque la altura cambia al agacharse.
 	if forma_capsula != null:
@@ -584,6 +623,7 @@ func _iniciar_esquiva(direccion: float) -> void:
 	_esquiva_disponible = false
 	_buffer_salto = 0.0
 	velocity.x = _direccion_esquiva * velocidad_correr * 1.7
+	_reproducir_sonido(SONIDO_ESQUIVA, _audio_movimiento, -7.0, randf_range(0.95, 1.05))
 	_cambiar_estado(Estado.ESQUIVA)
 	_reproducir("frontroll" if hay_direccion else "backdash", 1.35)
 
@@ -750,11 +790,13 @@ func recibir_golpe_ligero(atacante: CharacterBody2D) -> void:
 			_resolver_parry(atacante, postura_por_parry_ligero)
 
 		EstadoDefensa.BLOQUEO:
+			_reproducir_sonido_aleatorio(SONIDOS_BLOQUEO_LIGERO, _audio_impacto, -5.0)
 			_reproducir_vfx_golpe()
 			if estadisticas.recibir_dano_postura(postura_por_bloqueo_ligero):
 				print(get_parent().name, " ha roto su postura")
 
 		EstadoDefensa.SIN_DEFENSA:
+			_reproducir_sonido_aleatorio(SONIDOS_GOLPE_CORPORAL, _audio_impacto, -7.0)
 			_reproducir_vfx_golpe()
 			if not estadisticas.recibir_dano(dano_ligero):
 				_entrar_golpeado(atacante)
@@ -770,17 +812,20 @@ func recibir_golpe_pesado(atacante: CharacterBody2D, nivel_carga: float) -> void
 			_resolver_parry(atacante, postura_por_parry_pesado)
 
 		EstadoDefensa.BLOQUEO:
+			_reproducir_sonido(SONIDO_BLOQUEO_PESADO, _audio_impacto, -3.0, randf_range(0.95, 1.05))
 			_reproducir_vfx_golpe()   # ← VFX al bloquear
 			if estadisticas.recibir_dano_postura(daño_postura):
 				print(get_parent().name, " ha roto su postura")
 
 		EstadoDefensa.SIN_DEFENSA:
+			_reproducir_sonido_aleatorio(SONIDOS_GOLPE_CORPORAL, _audio_impacto, -3.0, 0.92)
 			_reproducir_vfx_golpe()   # ← VFX al recibir el golpe
 			if not estadisticas.recibir_dano(daño):
 				_entrar_golpeado(atacante, empuje_golpe_pesado)
 
 func _resolver_parry(atacante: CharacterBody2D, dano_postura: float) -> void:
 	estado_defensa = EstadoDefensa.BLOQUEO
+	_reproducir_sonido_aleatorio(SONIDOS_PARRY, _audio_impacto, -1.0)
 	sprite.play("block_block", velocidad_destello_parry)
 	_reproducir_vfx("estocada")
 	atacante.recibir_parry(self, dano_postura)
@@ -873,6 +918,7 @@ func _iniciar_carga_pesado() -> void:
 	tiempo_carga_extra = 0.0
 	nivel_carga = 0.0
 	ataque_actual_pesado = true
+	_reproducir_sonido(SONIDO_CARGA, _audio_ataque, -7.0)
 	_cambiar_estado(Estado.CARGANDO_PESADO)
 	_vfx_carga = _reproducir_vfx("carga", true)
 
@@ -899,6 +945,8 @@ func _cancelar_carga_pesado() -> void:
 	tiempo_carga_extra = 0.0
 	nivel_carga = 0.0
 	ataque_actual_pesado = false
+	if is_instance_valid(_audio_ataque):
+		_audio_ataque.stop()
 	_detener_vfx_carga()
 	hitbox_ataque.monitoring = false
 	if is_on_floor():
@@ -1280,6 +1328,7 @@ func _cambiar_estado(nuevo: Estado) -> void:
 		Estado.CAIDA:
 			_reproducir("air_fall")
 		Estado.ATERRIZAJE:
+			_reproducir_sonido(SONIDO_ATERRIZAJE, _audio_movimiento, -6.0, randf_range(0.95, 1.05))
 			_reproducir("air_landing")
 			_reproducir_vfx("aterrizaje")
 		Estado.AGACHAR:
@@ -1339,6 +1388,55 @@ func _actualizar_lado_hitbox(direccion: float) -> void:
 func _reproducir(nombre: String, multiplicador_velocidad: float = 1.0) -> void:
 	if sprite.animation != nombre:
 		sprite.play(nombre, multiplicador_velocidad)
+
+
+## Crea un canal espacial independiente para no cortar pisadas, golpes y bloqueos entre sí.
+func _crear_reproductor_audio(nombre: String) -> AudioStreamPlayer2D:
+	var reproductor := AudioStreamPlayer2D.new()
+	reproductor.name = nombre
+	reproductor.max_distance = 1200.0
+	add_child(reproductor)
+	return reproductor
+
+
+## Reproduce un efecto en el canal que corresponde a su tipo de acción.
+func _reproducir_sonido(
+	sonido: AudioStream,
+	canal: AudioStreamPlayer2D,
+	volumen_db: float = 0.0,
+	tono: float = 1.0
+) -> void:
+	if sonido == null or not is_instance_valid(canal):
+		return
+	canal.stop()
+	canal.stream = sonido
+	canal.volume_db = volumen_db
+	canal.pitch_scale = tono
+	canal.play()
+
+
+func _reproducir_sonido_aleatorio(
+	sonidos: Array,
+	canal: AudioStreamPlayer2D,
+	volumen_db: float = 0.0,
+	tono: float = 1.0
+) -> void:
+	if sonidos.is_empty():
+		return
+	var sonido: AudioStream = sonidos[randi_range(0, sonidos.size() - 1)]
+	_reproducir_sonido(sonido, canal, volumen_db, tono * randf_range(0.96, 1.04))
+
+
+func _reproducir_pisada(animacion: String) -> void:
+	var volumen_db := -7.0
+	var tono := 1.0
+	if animacion == "run_loop":
+		volumen_db = -5.0
+		tono = 1.08
+	elif animacion == "crouch_walk":
+		volumen_db = -12.0
+		tono = 0.84
+	_reproducir_sonido_aleatorio(SONIDOS_PISADAS, _audio_movimiento, volumen_db, tono)
 
 
 ## Instancia un VFX en el punto actual; si sigue_al_personaje, se mueve con él.
@@ -1443,6 +1541,11 @@ func _on_hitbox_ataque_area_entered(area: Area2D) -> void:
 ## Encadena el siguiente golpe cuando la animación actual llega a su frame de cancelación.
 
 func _al_cambiar_frame() -> void:
+	var animacion := String(sprite.animation)
+	# Walk/run/crouch use the two visible footfalls in their ten-frame loop.
+	if animacion in ["walk", "run_loop", "crouch_walk"] and sprite.frame in [1, 6]:
+		_reproducir_pisada(animacion)
+
 	if _estado != Estado.ATACANDO and _estado != Estado.ATACANDO_PESADO:
 		return
 	if en_recuperacion:
@@ -1453,6 +1556,9 @@ func _al_cambiar_frame() -> void:
 		if String(sprite.animation) == "chargeattack_attack":
 			# chargeattack_attack tiene 9 frames; impacto en el frame 1 (0-indexado).
 			if sprite.frame == 1:
+				var volumen_ataque := lerpf(-3.0, 0.0, nivel_carga)
+				var tono_ataque := lerpf(1.0, 0.86, nivel_carga)
+				_reproducir_sonido(SONIDO_ATAQUE_PESADO, _audio_ataque, volumen_ataque, tono_ataque)
 				hitbox_ataque.monitoring = true
 				objetivos_golpeados.clear()
 				print(get_parent().name, " golpe pesado en frame ", sprite.frame)
@@ -1467,6 +1573,8 @@ func _al_cambiar_frame() -> void:
 
 	# Activa la hitbox justo en el frame de impacto del golpe actual.
 	if sprite.frame == frame_inicio_impacto[idx]:
+		var sonido_ataque: AudioStream = SONIDOS_ATAQUE_LIGERO[(combo_paso - 1) % SONIDOS_ATAQUE_LIGERO.size()]
+		_reproducir_sonido(sonido_ataque, _audio_ataque, -6.0, randf_range(0.96, 1.04))
 		hitbox_ataque.monitoring = true
 		objetivos_golpeados.clear()
 		print(get_parent().name, " golpea en frame ", sprite.frame)
